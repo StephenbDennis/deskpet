@@ -1,0 +1,15 @@
+# Made by building or testing
+.pio/
+__pycache__/
+firmware/preview/
+art/out/
+
+# Not part of the project
+art/unused/
+*.md
+*.log
+notes/
+plans/
+.vscode/
+.idea/
+.env

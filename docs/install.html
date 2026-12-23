@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Deskpet</title>
+<link rel="icon" href="pictures/content.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="vendor/esp-web-tools/install-button.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <img id="portrait" src="pictures/sleepy.png" width="160" height="160" alt="A small round owl, half asleep">
+    <div>
+      <h1>Install Deskpet</h1>
+      <p id="status">Puts the latest version on the pet over a USB cable.</p>
+      <esp-web-install-button manifest="firmware/manifest.json">
+        <button slot="activate" class="primary">Install or update</button>
+        <p slot="unsupported">This needs Chrome or Edge on a computer.</p>
+        <p slot="not-allowed">This page has to be opened over https.</p>
+      </esp-web-install-button>
+    </div>
+  </header>
+  <section>
+    <h2>Before you start</h2>
+    <ol>
+      <li>Plug the pet into this computer with a USB data cable.</li>
+      <li>Press the button and pick the port called <b>USB Serial</b> or <b>CH340</b>.</li>
+      <li>If you are asked whether to erase the device, choose no to keep its name, reminders, settings and pairings.</li>
+    </ol>
+    <p>Then <a href="./">go back and connect</a>, which also sets its clock.</p>
+  </section>
+</main>
+</body>
+</html>

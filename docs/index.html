@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>Deskpet</title>
+<link rel="icon" href="pictures/content.png">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <img id="portrait" src="pictures/asleep.png" width="160" height="160" alt="A small round owl with a pink blossom by one ear">
+    <div>
+      <h1 class="name">Deskpet</h1>
+      <p id="status" role="status">Not connected</p>
+      <button id="connect" class="primary">Connect</button>
+      <button id="disconnect" class="quiet" hidden>Disconnect</button>
+    </div>
+  </header>
+  <p id="problem" role="alert" hidden></p>
+
+  <section id="help">
+    <h2>First time?</h2>
+    <ol>
+      <li>On the computer, open <b>Settings</b>, then <b>Bluetooth &amp; devices</b>, then <b>Add device</b>, then <b>Bluetooth</b>.</li>
+      <li>Choose <b>Deskpet</b> and type the 6-digit code from its screen.</li>
+      <li>Come back here, press <b>Connect</b> and pick <b>Deskpet</b> from the list.</li>
+    </ol>
+    <p>If you have already given it a name, look for that instead. Pairing is only needed once. After that, press Connect whenever you open this page.</p>
+    <p><button id="cable" class="link">Connect with a USB cable instead</button> · <a href="install.html">Install or update</a></p>
+  </section>
+
+  <div id="connected" hidden>
+    <section id="naming" hidden>
+      <h2>Give your pet a name</h2>
+      <form id="firstNaming" class="short">
+        <label>Name <input id="firstName" maxlength="12" required autocomplete="off"></label>
+        <button class="primary">Save</button>
+      </form>
+      <p class="soft">Up to 12 characters. Until then it goes by Deskpet, and you can change the name whenever you like.</p>
+    </section>
+
+    <section id="today">
+      <h2>Today</h2>
+      <ul id="tasks" class="list"></ul>
+      <p id="noTasks" class="soft">Up to five tasks hang on <span class="name">Deskpet</span>’s wall. Finishing one earns a treat.</p>
+      <form id="addTask" class="short">
+        <label>Task <input id="task" maxlength="40" required autocomplete="off" placeholder="Reply to Sam"></label>
+        <button class="primary">Add</button>
+      </form>
+      <p id="treats" class="soft"></p>
+    </section>
+
+    <section id="focus">
+      <h2>Focus</h2>
+      <p id="focusing" class="soft"></p>
+      <form id="startFocus" class="short">
+        <label>Work beside me for
+          <select id="focusFor">
+            <option value="15">15 minutes</option>
+            <option value="25" selected>25 minutes</option>
+            <option value="45">45 minutes</option>
+            <option value="60">1 hour</option>
+          </select>
+        </label>
+        <button class="primary">Start</button>
+      </form>
+      <button id="endFocus" hidden>End early</button>
+    </section>
+
+    <section>
+      <h2>Reminders</h2>
+      <ul id="reminders" class="list"></ul>
+      <p id="none" class="soft">Nothing planned.</p>
+      <p class="soft">You can also tap the clock on <span class="name">Deskpet</span>’s screen to set one there.</p>
+      <form id="add">
+        <label class="wide">Remind me to
+          <input id="text" maxlength="60" required autocomplete="off" placeholder="Water the plant">
+        </label>
+        <label>Day <input id="day" type="date" required></label>
+        <label>Time <input id="time" type="time" required></label>
+        <label>Repeat
+          <select id="repeat">
+            <option value="0">Just once</option>
+            <option value="1">Every day</option>
+            <option value="2">Every weekday</option>
+          </select>
+        </label>
+        <label class="check"><input id="important" type="checkbox"> Important, even in quiet hours</label>
+        <button class="primary">Add reminder</button>
+      </form>
+    </section>
+
+    <section id="growth">
+      <h2><span class="name">Deskpet</span> and you</h2>
+      <p id="together"></p>
+      <ul id="gifts" class="chips"></ul>
+      <p id="next" class="soft"></p>
+      <form id="rename" class="short" hidden>
+        <label>Name <input id="newName" maxlength="12" required autocomplete="off"></label>
+        <button>Rename</button>
+      </form>
+      <form id="wardrobe" class="short" hidden>
+        <label>Wearing
+          <select id="wearing"></select>
+        </label>
+      </form>
+    </section>
+
+    <section>
+      <h2>Settings</h2>
+      <div class="settings">
+        <label>Brightness <output id="brightnessShown" for="brightness"></output>
+          <input id="brightness" type="range" min="10" max="100" step="10">
+        </label>
+        <label class="wide" id="volumeLabel">Sound <output id="volumeShown" for="volume"></output>
+          <input id="volume" type="range" min="0" max="100" step="10">
+        </label>
+        <label>Quiet from <input id="quietFrom" type="time" required></label>
+        <label>Quiet until <input id="quietTo" type="time" required></label>
+        <label class="wide" id="forwardLabel">Without being asked, <span class="name">Deskpet</span> may
+          <select id="forward">
+            <option value="0">Do nothing</option>
+            <option value="1">Wave or show a trick, twice a day at most</option>
+            <option value="2">Also invite you to play, once an hour at most</option>
+          </select>
+        </label>
+        <label class="check wide" id="signsLabel"><input id="signs" type="checkbox"> Break and bedtime signs</label>
+        <label class="check"><input id="alarmOn" type="checkbox"> Sunrise alarm</label>
+        <label>Wake at <input id="alarm" type="time" value="07:00" required></label>
+        <label class="check"><input id="led" type="checkbox"> LED light</label>
+        <label class="check"><input id="saver" type="checkbox"> Battery saver</label>
+      </div>
+      <p class="soft" id="soundHelp"><span class="name">Deskpet</span> makes a sound only when touched, when a timer ends, or when an important reminder has waited 3 minutes. Quiet hours are always silent.</p>
+      <p class="soft" id="signsHelp">With signs on, <span class="name">Deskpet</span> silently holds up a small sign for a minute after 3 hours at the computer, and once past bedtime. Tap it for a 1-minute stretch, or ignore it.</p>
+      <p class="soft">The sunrise alarm brightens the screen and LED over the 10 minutes before. It makes no sound. Touch <span class="name">Deskpet</span> to end it.</p>
+      <p class="soft">During quiet hours <span class="name">Deskpet</span> sleeps and the screen goes dark. Set both times the same for no quiet hours.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>
