@@ -123,6 +123,13 @@ ROOMS = {
 
 
 
+# What the pet does in its small window on the computer: its tricks, being held, and the
+# things it plays with. docs/tricks.js uses these names.
+WEB_POSES = {"tricks/all/body": ("wave", "back", "turned1", "turned2", "turned3", None, "arms"), "tricks/held/body": ("hang1", "hang2", "dizzy1", "dizzy2")}
+WEB_THINGS = {"cookie": cookie(), **{kind: prop(kind) for kind in ("ball", "plane", "cup", "thought", "smoke")},
+              **{name: PICTURES[f"symbol_{name}"] for name in ("note", "puff", "small_z", "big_z", "heart", "spark", "steam")}}
+
+
 def portrait(kind, mood):
     """The pet for the web page, with whatever fits beside or in front."""
     g = PETS[kind](mood, symbols=False)
@@ -204,6 +211,13 @@ def main():
         (WEB / kind).mkdir(parents=True, exist_ok=True)
         for mood in MOODS:
             portrait(kind, mood).img.save(WEB / kind / f"{mood}.png")
+        for path, names in WEB_POSES.items():
+            for name, g in zip(names, ANIMALS[kind][path], strict=True):
+                if name:   # standing upright is its happy portrait
+                    g.img.save(WEB / kind / f"{name}.png")
+    (WEB / "things").mkdir(exist_ok=True)
+    for name, g in WEB_THINGS.items():
+        g.img.save(WEB / "things" / f"{name}.png")
     sheets = [frames for kind in ANIMALS for frames in ANIMALS[kind].values()] + list(ROOMS.values())
     cells = sum(g.w * g.h for frames in sheets for g in frames)
     print(f"{HEADER.name}: {len(sheets)} sheets ({cells / 1024:.1f} KB), {len(palette)} colours")

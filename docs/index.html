@@ -12,6 +12,7 @@
 <script src="doodles.js" defer></script>
 <script src="weather.js" defer></script>
 <script src="hop.js" defer></script>
+<script src="tricks.js" defer></script>
 </head>
 <body>
 <main>
@@ -40,12 +41,12 @@
   <div id="connected" hidden>
     <section id="naming" hidden>
       <h2>Meet your pet</h2>
-      <div class="animals" role="group" aria-label="Which animal"></div>
+      <div class="animals" role="group" aria-label="Which pet"></div>
       <form id="firstNaming" class="short">
         <label>Name <input id="firstName" maxlength="12" required autocomplete="off"></label>
         <button class="primary">Save</button>
       </form>
-      <p class="soft">Up to 12 characters. Until then it goes by Deskpet. You can change the name and the animal whenever you like.</p>
+      <p class="soft">Up to 12 characters. Until then it goes by Deskpet. You can change its name, and what it is, whenever you like.</p>
     </section>
 
     <section id="today">
@@ -114,7 +115,7 @@
         </label>
       </form>
       <div id="anotherAnimal" hidden>
-        <div class="animals" role="group" aria-label="Which animal"></div>
+        <div class="animals" role="group" aria-label="Which pet"></div>
         <p class="soft">Only its looks change. The name, clothes and your days together stay.</p>
       </div>
     </section>
@@ -140,8 +141,9 @@
           <select id="towns" hidden></select>
         </label>
         <p class="wide"><button class="primary">Save</button> <button type="button" id="findTown">Find town</button></p>
+        <p id="townNote" class="wide" role="status"></p>
       </form>
-      <p class="soft"><span class="name">Deskpet</span> switches Wi-Fi on for a few seconds, four times a day, and off again. The password goes straight to <span class="name">Deskpet</span> and stays in its chip. Open-Meteo, a free weather service, gets the town you search for and its position to within about 10 km.</p>
+      <p class="soft"><span class="name">Deskpet</span> switches Wi-Fi on for a few seconds, four times a day, and off again. The password goes straight to <span class="name">Deskpet</span> and stays in its chip. This page looks the town up itself. Open-Meteo, a free weather service, gets the town you search for and its position to within about 10 km.</p>
     </section>
 
     <section id="doodles">
@@ -159,7 +161,8 @@
 
     <section id="hop">
       <h2>On your computer</h2>
-      <p class="soft"><span class="name">Deskpet</span> can hop over to a small window that stays on top of your work. It strolls about, and now and then draws you something. Click a drawing to take it down.</p>
+      <p class="soft"><span class="name">Deskpet</span> can hop over to a small window that stays on top of your work. It strolls about, plays, does tricks, has a cup of tea, and now and then draws you something. Click a drawing to take it down.</p>
+      <p class="soft">Click an empty spot to throw it a ball, or pick it up and drop it. It’s happy by itself too.</p>
       <p class="soft">Move your cursor into its window and it comes over to play. Sometimes it grabs the cursor and pulls it along. Pull back to win. Outside its window it never touches the cursor.</p>
       <p><button id="startHop" class="primary">Hop over</button> <button id="endHop" hidden>Go home</button></p>
     </section>
@@ -223,7 +226,8 @@
 <div id="nest" hidden>
   <canvas id="sketches" width="52" height="56"></canvas>
   <p id="nestNote" role="status"></p>
-  <button id="visitor" aria-label="Pat"><img src="pictures/owl/content.png" width="120" height="120" alt=""></button>
+  <button id="visitor" aria-label="Pat"><img src="pictures/owl/content.png" width="120" height="120" alt="" draggable="false"></button>
+  <div id="things"></div>
 </div>
 </body>
 </html>

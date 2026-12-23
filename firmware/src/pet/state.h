@@ -28,8 +28,8 @@ extern std::string chosenName;   // empty until someone picks one
 std::string petName();
 void setName(const std::string& name);
 
-enum class Animal : uint8_t { Owl, Fox, Dragon };
-constexpr int ANIMALS = 3;
+enum class Animal : uint8_t { Owl, Fox, Dragon, Fairy };
+constexpr int ANIMALS = 4;
 extern Animal animal;
 extern bool animalChosen;        // somebody picked one, even if it was the owl
 const char* animalName(Animal a);

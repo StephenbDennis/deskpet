@@ -40,6 +40,7 @@ const ANIMALS = {
   owl: ["Owl", "A small round owl with a pink blossom by one ear"],
   fox: ["Fox", "A small fox with a blue flower by one ear"],
   dragon: ["Dragon", "A small green dragon with a yellow flower by one horn"],
+  fairy: ["Fairy", "A small fairy with violet hair and a white flower over one ear"],
 };
 
 const NATURES = {
@@ -162,7 +163,7 @@ function onLine(line) {
   } catch {
     return;
   }
-  if (message.error && !greeting) problem(message.error);   // before that, it is about something an earlier page left behind
+  if (message.error && !greeting) problem(message.error), weatherRefused();   // before that, it is about something an earlier page left behind
   if (message.doodle) showReceived(message.doodle);
   if (!message.pet) return;
   pet = message.pet;
@@ -248,7 +249,10 @@ function showAnimal() {
   document.querySelector("link[rel=icon]").href = `pictures/${animal}/content.png`;
   document.querySelectorAll("[data-pose]").forEach((picture) => pose(picture, picture.dataset.pose));
   $("portrait").alt = ANIMALS[animal][1];
-  document.querySelectorAll(".animals button").forEach((button) => button.setAttribute("aria-pressed", button.value === animal));
+  document.querySelectorAll(".animals").forEach((group) => group.querySelectorAll("button").forEach((button, i) => {
+    button.setAttribute("aria-pressed", button.value === animal);
+    button.hidden = i >= (pet?.animals ?? 3);   // there was no fairy before version 0.23
+  }));
   document.querySelectorAll(".animals").forEach((group) => (group.hidden = !pet?.animal));   // there was only the owl before version 0.20
 }
 
@@ -365,10 +369,11 @@ function showFocus() {
 }
 
 function show() {
-  const on = Boolean(pet);
+  const on = Boolean(pet), waiting = Boolean(!on && link && known);   // for a pet that was here a moment ago
   showName();
-  $("connected").hidden = !on;
-  $("help").hidden = on;
+  $("connected").hidden = !on && !waiting;
+  $("connected").classList.toggle("waiting", waiting);
+  $("help").hidden = on || waiting;
   $("connect").hidden = on;
   $("connect").disabled = $("cable").disabled = false;
   $("disconnect").hidden = !on;
@@ -376,7 +381,7 @@ function show() {
   showAnimal();
   pose($("portrait"), on && MOODS[pet.mood] ? pet.mood : on ? "content" : "asleep");
   $("portrait").classList.toggle("gone", on && Boolean(pet.hiding || pet.hop === 1 || pet.tagging));   // it is only ever in one place
-  if (!on) return hidePeeker(), stopTag(), showLostHop();
+  if (!on) return hidePeeker(), stopTag(), showLostHop(), waiting && showLostWeather();
 
   $("reminders").replaceChildren(...pet.reminders.map(showReminder));
   $("none").hidden = pet.reminders.length > 0;
@@ -510,7 +515,7 @@ $("cable").onclick = () => connect(overCable);
 $("disconnect").onclick = () => {
   greeting?.fail(new DOMException("stopped", "AbortError"));
   link?.close();
-  link = pet = null;
+  link = pet = known = parcel = null;
   problem("");
   show();
 };

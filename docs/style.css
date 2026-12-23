@@ -15,6 +15,8 @@ h1 { margin: 0; font-size: 2rem; line-height: 1.2; }
 h2 { margin: 0 0 12px; font-size: 1.15rem; }
 #status { margin: 2px 0 12px; color: var(--soft); }
 #problem { margin: 16px 0 0; padding: 12px 16px; border: 1px solid var(--alert); border-radius: 12px; color: var(--alert); }
+#problem:has(~ #connected:not([hidden])) { position: sticky; top: 8px; z-index: 5; background: var(--paper); }   /* in sight from every section */
+#connected.waiting > :not(#weather) { display: none; }
 section { margin-top: 20px; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
 ol { padding-left: 1.3em; margin: 0 0 12px; }
 section p { margin: 12px 0 0; }
@@ -38,7 +40,7 @@ form, .settings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14p
 .short { grid-template-columns: 1fr auto; }
 .short button { grid-column: auto; height: 44px; }
 .short label:only-child { grid-column: 1 / -1; }
-.animals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+.animals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
 .animals button { display: grid; justify-items: center; gap: 4px; padding: 12px 6px 10px; border: 2px solid var(--line); }
 .animals button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .animals img { image-rendering: pixelated; }
@@ -57,7 +59,7 @@ input[type=range] { padding: 0; border: 0; background: none; accent-color: var(-
 .check { display: flex; gap: 10px; align-items: center; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 @media (max-width: 480px) {
-  form:not(.short) { grid-template-columns: 1fr 1fr; }
+  form:not(.short), .animals { grid-template-columns: 1fr 1fr; }
   form label:has(select) { grid-column: 1 / -1; }
   #portrait { width: 120px; height: 120px; }
 }
@@ -88,13 +90,16 @@ input[type=range] { padding: 0; border: 0; background: none; accent-color: var(-
 /* Weather */
 #weatherForm { grid-template-columns: 1fr 1fr; }
 #weatherForm + .soft { margin-top: 16px; }
+#townNote { margin: 0; }
+#townNote:empty { display: none; }
 
 /* The small window on the computer */
 #nest { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#f3cfa8 0 78%, #b5744a 78%); color: #3a261c; }
 #sketches { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 52 / 56; image-rendering: pixelated; }
 #nestNote { position: absolute; left: 16px; right: 16px; top: 50%; margin: 0; text-align: center; pointer-events: none; }
-#visitor { position: absolute; left: 0; bottom: 6px; width: 120px; height: 120px; padding: 0; border: 0; background: none; }
-#visitor img { display: block; image-rendering: pixelated; }
+#visitor { position: absolute; left: 0; bottom: 6px; width: 120px; height: 120px; padding: 0; border: 0; background: none; touch-action: none; }
+#visitor img { display: block; height: auto; image-rendering: pixelated; }   /* held, it is a little longer */
+#things img { position: absolute; left: 0; top: 0; image-rendering: pixelated; transform-origin: 0 0; pointer-events: none; }
 #visitor.left img { transform: scaleX(-1); }
 #visitor.bounce { animation: bounce 0.5s ease-out; }
 @keyframes bounce { 0%, 100% { translate: 0 0; } 45% { translate: 0 -26px; } }

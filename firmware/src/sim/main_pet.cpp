@@ -1379,7 +1379,7 @@ void naming() {
 
 void whichAnimal() {
   kindOfPet = 0;
-  const Step OWL = tap(120, 80), FOX = tap(120, 170), DRAGON = tap(60, 255), PLATE = tap(170, 20);
+  const Step OWL = tap(60, 100), FOX = tap(180, 100), DRAGON = tap(60, 240), FAIRY = tap(180, 240), PLATE = tap(170, 20);
   apart([&] {
     kindOfPet = -1;
     live({light(0), pause(500), shot("e0-first-start"), tap(120, 20), pause(300), DRAGON, pause(250), shot("e1-puff"), pause(1500), shot("e2-dragon"), POKE, pause(300)});
@@ -1397,6 +1397,11 @@ void whichAnimal() {
     kindOfPet = -1;
     live({light(0), pause(500), OWL, pause(300)});
     expect(sim::saved("animal", -1) == 0 && sim::count("sound: poof") == 0, "an owl can stay an owl");
+  });
+  apart([&] {
+    kindOfPet = -1;
+    live({light(0), command("time 14:20"), pause(500), tap(180, 305), pause(300), FAIRY, pause(1500), shot("e8-fairy"), command("mood excited"), pause(700), shot("e9-fairy-excited"), command("mood grumpy"), pause(500), shot("e9-fairy-back"), command("{\"hello\":1}"), pause(200)});
+    expect(sim::saved("animal", -1) == 3 && sim::count("animal: fairy") == 1 && told("\"animal\":\"fairy\"") && told("\"animals\":4"), "it can be a fairy");
   });
   apart([&] {
     kindOfPet = -1;
@@ -1418,7 +1423,7 @@ void whichAnimal() {
   });
   apart([&] {
     live({light(0), command("time 14:20"), pause(300), command("{\"animal\":\"cat\"}"), pause(200)});
-    expect(sim::count("animal: ") == 0 && sim::everToldAbout("can't be that animal"), "other animals are refused");
+    expect(sim::count("animal: ") == 0 && sim::everToldAbout("can't turn into that"), "other animals are refused");
   });
   apart([&] {   // while it is doing something else
     live({light(0), command("time 14:20"), pause(300), command("trick 4"), pause(700), command("{\"animal\":\"dragon\"}"), pause(500), command("mood asleep"), pause(300), command("{\"animal\":\"fox\"}"), pause(300), shot("e7-asleep"),
@@ -2311,7 +2316,7 @@ const struct {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc > 2 && std::string(argv[1]) == "as") {   // everything again as another animal, 1 or 2
+  if (argc > 2 && std::string(argv[1]) == "as") {   // everything again as another animal, 1 to 3
     kindOfPet = atoi(argv[2]);
     OUT += "-as-" + std::string(argv[2]);
     argc -= 2, argv += 2;

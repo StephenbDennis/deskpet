@@ -189,7 +189,7 @@ void setName(const std::string& name) {
 }
 
 const char* animalName(Animal a) {
-  static const char* const NAMES[ANIMALS] = {"owl", "fox", "dragon"};
+  static const char* const NAMES[ANIMALS] = {"owl", "fox", "dragon", "fairy"};
   return NAMES[(int)a];
 }
 

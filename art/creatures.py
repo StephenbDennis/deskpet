@@ -1,5 +1,5 @@
-"""Generates the deskpet's pixel art: a small round owl, and what the pets share. The fox and
-the dragon are in friends.py.
+"""Generates the deskpet's pixel art: a small round owl, and what the pets share. The fox,
+the dragon and the fairy are in friends.py.
 
 Sprig the tree is an earlier design that is not used; its drawing code is kept here.
 

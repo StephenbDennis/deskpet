@@ -1,7 +1,7 @@
-"""The fox and the dragon, drawn like the owl: the same size, face and way of moving, so that
-every hat, prop and room suits all three.
+"""The fox, the dragon and the fairy, drawn like the owl: the same size, face and way of moving,
+so that every hat, prop and room suits them all.
 
-Run:  python3 art/friends.py            writes a sheet of all three to art/out/
+Run:  python3 art/friends.py            writes a sheet of each to art/out/
 """
 
 from creatures import (BLUSH, EYE, HEAD, INK, OUT, OUTFITS, WHITE, Grid, add_symbols, cheeks, glasses, look, note, owl, owl_back, prop, rgb,
@@ -13,9 +13,14 @@ C = 19.5   # the centre line falls between columns 19 and 20
 FOX = {"coat": rgb("e07f3c"), "light": rgb("f3a562"), "dark": rgb("b4562a"), "tip": rgb("5c3827"), "belly": rgb("fdf3e0"), "belly_dk": rgb("eed9b8"),
        "inner": rgb("f7c9a8"), "petal": rgb("8fb4ee"), "pollen": rgb("fbe08e")}
 DRAGON = {"coat": rgb("55b394"), "light": rgb("8ad6b4"), "dark": rgb("327f6c"), "belly": rgb("f8ecc0"), "belly_dk": rgb("e3cd92"), "horn": rgb("f6dfae"), "horn_dk": rgb("d3ac6c"),
-          "wing": rgb("ee8b5c"), "wing_dk": rgb("bf5d3c"), "petal": rgb("fbd75f"), "pollen": rgb("ee8b5c")}
+          "wing": rgb("ee8b5c"), "wing_dk": rgb("bf5d3c"), "petal": rgb("fbd75f"), "pollen": rgb("ee8b5c"), "toe": rgb("f6dfae")}
+FAIRY = {"coat": rgb("f3c19a"), "light": rgb("fbdcc0"), "dark": rgb("cf8f6c"), "hair": rgb("9b7fd4"), "hair_lt": rgb("c0a8ee"), "hair_dk": rgb("6c54a6"),
+         "dress": rgb("e87fa6"), "dress_lt": rgb("f8b2ca"), "dress_dk": rgb("b9557f"), "wing": rgb("c9ecf4"), "wing_lt": rgb("eefafc"), "wing_dk": rgb("7fb6cf"),
+         "petal": rgb("fffaf0"), "pollen": rgb("fbd75f"), "toe": rgb("7cb86a"), "slim": 0.8}
 SICK = {FOX["coat"]: "c0957a", FOX["light"]: "d3b196", FOX["dark"]: "94705c", FOX["belly"]: "eee8d2", FOX["belly_dk"]: "d8d2b4", FOX["inner"]: "d8c4ae",
-        DRAGON["coat"]: "97a98a", DRAGON["light"]: "b7c5a6", DRAGON["dark"]: "6c7d66", DRAGON["belly"]: "ecead0", DRAGON["wing"]: "c9a184", BLUSH: "b9cc9a"}
+        DRAGON["coat"]: "97a98a", DRAGON["light"]: "b7c5a6", DRAGON["dark"]: "6c7d66", DRAGON["belly"]: "ecead0", DRAGON["wing"]: "c9a184", BLUSH: "b9cc9a",
+        FAIRY["coat"]: "d3cda6", FAIRY["light"]: "e2dfc0", FAIRY["dark"]: "a39a74", FAIRY["hair"]: "a195b8", FAIRY["hair_lt"]: "bcb3ca", FAIRY["hair_dk"]: "7a6f92",
+        FAIRY["dress"]: "cf9fae", FAIRY["dress_lt"]: "dfc0c8", FAIRY["dress_dk"]: "a17a88"}
 
 
 def pale(g):
@@ -58,15 +63,15 @@ def fox_paw(g, x, y, low):
     g.ellipse(x, y + low - 1.4, 2.3, 1.9, FOX["tip"])
 
 
-def raised(g, sides, head, light, dark, paw):
+def raised(g, sides, head, light, dark, paw, slim=0):
     """Front legs held up beside the cheeks, in front of the head."""
     w = Grid(40, 40)
     for s in sides:
         for k in range(6):
-            w.ellipse(C + s * (9.6 + k * 1.0), 26.5 - k * 1.3 + head, 2.5, 2.4, dark)
+            w.ellipse(C + s * (9.6 + k * 1.0), 26.5 - k * 1.3 + head, 2.5 - slim, 2.4 - slim, dark)
         for k in range(5):
-            w.ellipse(C + s * (9.8 + k * 1.0), 25.8 - k * 1.3 + head, 1.5, 1.5, light)
-        w.ellipse(C + s * 15.2, 18.8 + head, 2.6, 2.5, paw)
+            w.ellipse(C + s * (9.8 + k * 1.0), 25.8 - k * 1.3 + head, 1.5 - slim / 2, 1.5 - slim / 2, light)
+        w.ellipse(C + s * 15.2, 18.8 + head, 2.6 - slim, 2.5 - slim, paw)
     w.outline(INK)
     g.paste(w, 0, 0)
 
@@ -258,12 +263,128 @@ def dragon_back(breath=0):
     return g
 
 
+# ---------------------------------------------------------------------- fairy
+
+
+def fairy_wing(g, s, y, up, flutter=0):
+    """A large wing above a small one, behind the body, and raised when it is up."""
+    rows = (["kkk______", "kwwkk____", "kwllwkk__", "kwlllwwk_", "kwlllwwwk", "_kwllwwww", "_kwwwwwww", "__kwwwwww", "___kkwwww", "__kwwwwww", "_kwllwwww", "_kwlwwww_", "__kwwwk__", "___kkk___"] if up else
+            ["kk_______", "kwkk_____", "kwwwkk___", "kwllwwkk_", "kwlllwwww", "_kwllwwww", "_kwwwwwww", "__kkwwwww", "__kwwwwww", "_kwllwwww", "_kwlwwwww", "__kwwwww_", "___kkkk__"])
+    key = {"w": FAIRY["wing"], "l": FAIRY["wing_lt"], "k": FAIRY["wing_dk"]}
+    x = flutter
+    g.rows(x if s < 0 else 40 - x - 9, y, rows if s < 0 else [r[::-1] for r in rows], key)
+
+
+def fairy_dress(g):
+    """Made of petals, wider at the hem."""
+    p = FAIRY
+    for y in range(20, 36):
+        half = 5.6 + (y - 20) * 0.30
+        for x in range(40):
+            if abs(x - C) <= half:
+                g.px(x, y, p["dress"])
+    for x in (11.6, 19.5, 27.4):   # three in front, over two behind
+        g.ellipse(x, 32.6, 3.9, 4.0, p["dress"])
+    for x in (15, 23):
+        g.rows(x, 28, ["_d", "_d", "_d", "_d", "dd", "dd", "dd"] if x < 20 else ["d_", "d_", "d_", "d_", "dd", "dd", "dd"], {"d": p["dress_dk"]})
+    for x in (12.4, 19.5, 26.6):
+        g.ellipse(x, 31.6, 1.9, 3.6, p["dress_lt"])
+    g.rows(14, 24, ["dddddddddddd"], {"d": p["dress_dk"]})   # the waist
+
+
+def fairy_arm(g, x, y):
+    g.ellipse(x, y, 2.1, 4.0, FAIRY["dark"])
+    g.ellipse(x, y - 0.3, 1.4, 3.2, FAIRY["coat"])
+    g.ellipse(x, y - 3.0, 2.2, 1.6, FAIRY["dress_lt"])   # a short sleeve
+
+
+def fairy_hair(h, front=True):
+    p = FAIRY
+    if front:
+        h.ellipse(C, 12.6, 12.6, 9.8, p["hair"])
+        for s in (-1, 1):   # down to the shoulders
+            h.ellipse(C + s * 10.4, 18.6, 2.8, 5.0, p["hair"])
+            h.ellipse(C + s * 11.4, 19.4, 1.2, 3.2, p["hair_dk"])
+
+
+def fairy_ears(h):
+    both(h, 3, 12, ["s_____", "ss____", "slss__", "ksllss", "_kksss", "___kkk"], {"s": FAIRY["coat"], "l": FAIRY["light"], "k": FAIRY["dark"]})
+
+
+def feelers(h):
+    both(h, 11, 1, ["yy___", "yyk__", "__kk_", "___kk"], {"y": FAIRY["pollen"], "k": FAIRY["hair_dk"]})
+
+
+def fairy(mood="content", symbols=True, eyes=None, breath=0, wings=None, yawn=False, wave=False, feet=True, ears=False):
+    """Takes the same poses as owl()."""
+    p, head = FAIRY, HEAD.get(mood, 0) + breath
+    up = mood in ("excited", "startled") if wings is None else wings
+    lean = mood == "curious"
+    g = Grid(40, 40)
+    for s in (-1, 1):
+        fairy_wing(g, s, (8 if up else 17) + head, up, 0 if up else breath)
+    fairy_dress(g)
+    if not ears:
+        for s in (-1, 1):
+            if not (wave and s > 0):
+                fairy_arm(g, C + s * 8.2, 26.4)
+    if mood in ("proud", "wistful"):
+        spread, low = {"proud": (8.2, 28.5), "wistful": (7.4, 30.0)}[mood]
+        for s in (-1, 1):
+            g.ellipse(C + s * spread, low, 2.8, 2.1, p["dark"])
+            g.ellipse(C + s * (spread + 0.5), low - 0.4, 1.8, 1.2, p["coat"])
+
+    h = Grid(40, 40)
+    feelers(h)
+    fairy_hair(h)
+    fairy_ears(h)
+    h.ellipse(C, 15.0, 11.2, 7.9, p["coat"])
+    h.rows(8, 7, ["____hhhhhhhhhhhhhhhh____", "__hhhhhhhhhhhhhhhhhhhh__", "_hhhhhhhhhhhhhhhhhhhhhh_", "hhhhhhh_hhhhhh_hhhhhhhhh", "hhhhh____hhhh____hhhhhhh", "hhh_______hh_______hhhhh", "hh___________________hhh", "h_____________________hh"], {"h": p["hair"]})   # a fringe
+    h.rows(12, 5, ["__llllll____", "_llllllll___", "lll____lll__"], {"l": p["hair_lt"]})
+    look(h, mood, eyes)
+    cheeks(h, mood)
+    h.rows(19, 17, ["nn"], {"n": p["dark"]})
+    if yawn or mood in ("excited", "startled"):
+        h.rows(17, 19, ["_mmmm_", "_mrrm_", "__rr__"], {"m": rgb("a5533f"), "r": rgb("e2706f")})
+    elif mood in ("grumpy", "worried", "unwell", "wistful"):
+        h.rows(17, 19, ["_mmmm_", "m____m"], {"m": rgb("a5533f")})
+    elif mood != "mischievous":
+        h.rows(17, 19, ["m____m", "_mmmm_"], {"m": rgb("a5533f")})
+    glasses(h, mood)
+    if mood == "unwell":
+        pale(g)
+        pale(h)
+    return finish(g, h, p, mood, head, lean, ears, feet, symbols, p["coat"], ["tttt", "tttt"], (1,) if wave else ())
+
+
+def fairy_back(breath=0):
+    p, head = FAIRY, 1 + breath
+    g = Grid(40, 40)
+    fairy_dress(g)
+    for s in (-1, 1):
+        fairy_arm(g, C + s * 8.2, 26.4)
+        fairy_wing(g, s, 18 + head, False, 6)   # folded over its back
+    h = Grid(40, 40)
+    feelers(h)
+    fairy_ears(h)
+    h.ellipse(C, 13.4, 12.4, 9.6, p["hair"])
+    h.ellipse(C, 19.0, 9.6, 6.0, p["hair"])
+    h.ellipse(C, 9.0, 7.0, 3.2, p["hair_lt"])
+    for x, y in ((14, 17), (19, 18), (24, 17)):
+        h.rect(x, y, 1, 6, p["hair_dk"])
+    shade_chin(g, h, head, p["dress_dk"])
+    g.paste(h, 0, head)
+    g.outline(INK)
+    flower(g, 8, 5 + head, p)
+    return g
+
+
 # ----------------------------------------------------------------------- both
 
 
 def finish(g, h, p, mood, head, lean, ears, feet, symbols, paw, foot, sides):
     """Puts the head on the body, then the outline, the flower and the symbols."""
-    out = Grid(40, 40)
+    out, slim = Grid(40, 40), p.get("slim", 0)   # of its arms
     out.paste(g, 0, 0)
     if lean:
         h = tilted(h)
@@ -273,19 +394,19 @@ def finish(g, h, p, mood, head, lean, ears, feet, symbols, paw, foot, sides):
         w = Grid(40, 40)
         for s in (-1, 1):
             for k in range(9):
-                w.ellipse(C + s * (13.2 - k * 0.32), 22.5 - k * 1.7 + head, 2.7, 2.6, p["dark"])
+                w.ellipse(C + s * (13.2 - k * 0.32), 22.5 - k * 1.7 + head, 2.7 - slim, 2.6 - slim, p["dark"])
             for k in range(8):
-                w.ellipse(C + s * (13.0 - k * 0.32), 21 - k * 1.6 + head, 1.4, 1.8, p["coat"])
-            w.ellipse(C + s * 10.6, 9 + head, 3.0, 2.6, paw)
+                w.ellipse(C + s * (13.0 - k * 0.32), 21 - k * 1.6 + head, 1.4 - slim / 3, 1.8 - slim / 3, p["coat"])
+            w.ellipse(C + s * 10.6, 9 + head, 3.0 - slim, 2.6 - slim, paw)
         w.outline(INK)
         out.paste(w, 0, 0)
         out.rows(12, 12 + head, ["#____", "_##__", "___##", "_##__", "#____"], {"#": EYE})
         out.rows(23, 12 + head, ["____#", "__##_", "##___", "__##_", "____#"], {"#": EYE})
     if sides:
-        raised(out, sides, head, p["coat"], p["dark"], paw)
+        raised(out, sides, head, p["coat"], p["dark"], paw, slim)
     if feet:
         for x in (13, 23):
-            out.rows(x, 36, foot, {"f": paw, "t": p.get("horn", paw)})
+            out.rows(x, 36, foot, {"f": paw, "t": p.get("toe", paw)})
     out.outline(INK)
     fx, fy = (31, 9) if lean else (27, 3 + head) if ears else (30, 6 + head)
     flower(out, fx - 1, fy - 1, p)
@@ -298,7 +419,7 @@ def dangling(kind, kick):
     """Held up by a finger, kicking one foot and then the other."""
     if kind == "owl":
         return creatures.dangling(kick)
-    p, paw = (FOX, FOX["tip"]) if kind == "fox" else (DRAGON, DRAGON["coat"])
+    p, paw = {"fox": (FOX, FOX["tip"]), "dragon": (DRAGON, DRAGON["coat"]), "fairy": (FAIRY, FAIRY["toe"])}[kind]
     g = Grid(40, 44)
     for x, drop in ((13, 1 + 2 * kick), (23, 3 - 2 * kick)):
         g.rect(x, 34, 4, 3 + drop, p["dark"])
@@ -308,8 +429,8 @@ def dangling(kind, kick):
     return g
 
 
-PETS = {"owl": owl, "fox": fox, "dragon": dragon}
-BACKS = {"owl": owl_back, "fox": fox_back, "dragon": dragon_back}
+PETS = {"owl": owl, "fox": fox, "dragon": dragon, "fairy": fairy}
+BACKS = {"owl": owl_back, "fox": fox_back, "dragon": dragon_back, "fairy": fairy_back}
 MOODS = ["content", "happy", "excited", "playful", "mischievous", "curious", "focused", "proud", "loving", "sleepy", "asleep", "daydreaming", "wistful", "grumpy", "worried", "startled", "unwell"]
 
 
@@ -330,9 +451,9 @@ def sheet(kind, k=5, per_row=9):
 
 
 def together(k=6):
-    """The three side by side, for choosing."""
+    """All of them side by side, for choosing."""
     moods = ["content", "happy", "curious", "excited", "sleepy", "focused"]
-    g = Grid(len(moods) * 48 + 4, 3 * 50 + 4, rgb("a9dcc8"))
+    g = Grid(len(moods) * 48 + 4, len(PETS) * 50 + 4, rgb("a9dcc8"))
     for row, kind in enumerate(PETS):
         for i, mood in enumerate(moods):
             g.paste(PETS[kind](mood), 6 + i * 48, 8 + row * 50)
@@ -341,6 +462,6 @@ def together(k=6):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    together().save(OUT / "three.png")
+    together().save(OUT / "together.png")
     for kind in PETS:
         sheet(kind).save(OUT / f"{kind}.png")

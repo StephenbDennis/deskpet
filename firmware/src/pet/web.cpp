@@ -63,7 +63,7 @@ void handlePage(JsonDocument& doc, bool fromComputer) {
   if (doc["animal"].is<std::string>()) {
     int kind = 0;
     while (kind < ANIMALS && doc["animal"] != animalName((Animal)kind)) kind++;
-    if (kind == ANIMALS) return refuse("The pet can't be that animal.");
+    if (kind == ANIMALS) return refuse("The pet can't turn into that.");
     become((Animal)kind);
   }
   if (doc["hello"] | 0) tellDoodle();
@@ -134,6 +134,7 @@ void tellState() {
   pet["v"] = 1;
   pet["name"] = chosenName;   // empty until someone picks one
   pet["animal"] = animalName(animal);
+  pet["animals"] = ANIMALS;   // to choose from
   pet["mood"] = moodName(mood.mood());
   pet["computer"] = board::link().computer;
   pet["due"] = card;

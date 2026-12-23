@@ -76,12 +76,14 @@ await call("Runtime.addBinding", { name: "toPet" });
 const TOWNS = [
   { name: "London", admin1: "England", country: "United Kingdom", latitude: 51.50853, longitude: -0.12574 },
   { name: "London", admin1: "Ontario", country: "Canada", latitude: 42.98339, longitude: -81.23304 },
+  { name: "London", admin1: "Kentucky", country: "United States", country_code: "US", latitude: 37.12898, longitude: -84.08326 },
   { name: "Zürich", admin1: "Zurich", country: "Switzerland", latitude: 47.36667, longitude: 8.55 },
 ];
 const searches = [];
 const answerSearch = ({ requestId, request }) => {
   searches.push(request);
   const wanted = new URL(request.url).searchParams.get("name").toLowerCase();
+  if (wanted === "offline") return call("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
   const results = TOWNS.filter((t) => t.name.toLowerCase() === wanted);
   call("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "Access-Control-Allow-Origin", value: "*" }, { name: "Content-Type", value: "application/json" }], body: Buffer.from(JSON.stringify(results.length ? { results } : {})).toString("base64") });
 };
@@ -90,12 +92,13 @@ await call("Fetch.enable", { patterns: [{ urlPattern: "https://*" }] });
 // The pretend radio and cable, inside the page.
 const RADIO = `(() => {
   const bytes = (text) => new TextEncoder().encode(text);
-  const world = (window.world = { refuse: false, reach: true, connects: 0, longest: 0 });
+  const world = (window.world = { refuse: false, reach: true, connects: 0, longest: 0, packets: 0 });
   const chr = new EventTarget();
   chr.startNotifications = async () => chr;
   chr.writeValueWithResponse = async (b) => {
     if (world.refuse) throw new DOMException("GATT Error: Not paired.", "NetworkError");
     if (!device.gatt.connected) throw new DOMException("GATT Server is disconnected.", "NetworkError");
+    world.packets++;
     world.longest = Math.max(world.longest, b.length);
     toPet(new TextDecoder().decode(b));
   };
@@ -163,7 +166,7 @@ const WATCH = `window.crowd = 0, window.look = () => {   // the most places the 
 const text = (id) => run(`document.getElementById("${id}").textContent`);
 const click = (id) => run(`document.getElementById("${id}").click()`);
 const type = (id, value) => run(`(() => { const e = document.getElementById("${id}"); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")); })()`);
-const on = "!document.getElementById('connected').hidden";
+const on = "!document.getElementById('connected').hidden && !document.getElementById('connected').classList.contains('waiting')";
 
 try {
   await call("Page.addScriptToEvaluateOnNewDocument", { source: RADIO });
@@ -254,7 +257,7 @@ try {
   expect(await until("document.getElementById('problem').textContent.includes('unlocked yet')"), "but not one that isn't unlocked");
   await run("problem('')");
   expect((await run("pet.name")) === "" && !(await run("document.getElementById('naming').hidden")) && (await run("document.getElementById('rename').hidden")), "a pet without a name asks for one, and is Deskpet until then");
-  const looks = (kind, where) => `(() => { const all = [...document.querySelectorAll("${where} .animals button")]; return pet.animal === "${kind}" && all.length === 3 && all.every((b) => b.firstElementChild.naturalWidth === 40 && (b.value === "${kind}") === (b.getAttribute("aria-pressed") === "true"))
+  const looks = (kind, where) => `(() => { const all = [...document.querySelectorAll("${where} .animals button")]; return pet.animal === "${kind}" && all.length === 4 && all.every((b) => !b.hidden && b.firstElementChild.naturalWidth === 40 && (b.value === "${kind}") === (b.getAttribute("aria-pressed") === "true"))
     && ["portrait", "chaser"].every((id) => document.getElementById(id).src.includes("/pictures/${kind}/") && document.getElementById(id).naturalWidth === 40) && document.querySelector("#peeker img").src.includes("/${kind}/") && document.getElementById("portrait").alt.includes("${kind}"); })()`;
   expect(await until(looks("owl", "#naming")), "it starts as an owl, and can be something else");
   await run("document.querySelector('#naming button[value=fox]').click()");
@@ -268,6 +271,13 @@ try {
   expect(await run("document.getElementById('naming').hidden && !document.getElementById('rename').hidden && document.title === pet.name"), "a named pet can be renamed instead");
   await run("document.getElementById('newName').value = 'Pip'; document.querySelector('#rename button').click()");
   expect(await until("pet.name === 'Pip' && document.getElementById('together').textContent.includes('made Pip cheeky') && ![...document.querySelectorAll('.name')].some((e) => e.textContent !== 'Pip')"), "and the new name is used everywhere");
+  await run("document.querySelector('#growth button[value=fairy]').click()");
+  expect((await until(looks("fairy", "#growth"))) && petLog.includes("animal: fairy"), "it can be a fairy");
+  await run("document.getElementById('growth').scrollIntoView()");
+  await shoot("11-fairy");
+  await run("window.kept = pet, pet = { ...pet, animals: undefined, animal: 'owl' }, showAnimal()");
+  expect(await run("[...document.querySelectorAll('.animals')].every((group) => [...group.children].map((b) => b.hidden).join() === 'false,false,false,true')"), "but not on a pet from before there was one");
+  await run("pet = kept, show()");
   await run("document.querySelector('#growth button[value=dragon]').click()");
   expect((await until(looks("dragon", "#growth"))) && (await run("pet.name === 'Pip' && pet.growth.days === 9 && pet.growth.wearing === 1")), "it can change later, and keeps its name, clothes and days");
   await run("document.getElementById('growth').scrollIntoView()");
@@ -404,8 +414,10 @@ try {
   expect((await run("shownWeather()")).includes("Give Pip your Wi-Fi and a town") && (await run("document.getElementById('weatherButtons').hidden")) && !searches.length, "the weather waits for a network and a town");
   const save = () => run("document.querySelector('#weatherForm button').click()");
   await run("document.getElementById('network').value = 'Home & Garden'; document.getElementById('password').value = 'correct horse'; document.getElementById('town').value = 'London'");
+  await run("window.note = () => document.getElementById('townNote').textContent; window.before = world.packets");
   await save();
-  expect(await until("!document.getElementById('towns').hidden && document.getElementById('towns').options.length === 2 && document.getElementById('problem').textContent.includes('Pick yours')"), "a town that exists twice has to be picked");
+  expect(await until("!document.getElementById('towns').hidden && document.getElementById('towns').options.length === 3 && note().includes('Pick yours')"), "a town that exists more than once has to be picked");
+  expect(await run("world.packets === before && !document.getElementById('connected').hidden && document.getElementById('problem').hidden"), "the page finds it by itself, without a word to the pet");
   await run("document.getElementById('weather').scrollIntoView()");
   await shoot("18-weather-form");
   const seconds = await run("localSeconds()"), hour = Math.floor(seconds / 3600) * 3600, midnight = Math.floor(seconds / 86400) * 86400;
@@ -428,11 +440,32 @@ try {
   expect(await until("pet.weather.place === 'Zurich, Switzerland'"), "a town that exists once needs no picking");
   await run("document.getElementById('town').value = 'Nowhere at all'; document.getElementById('town').oninput()");
   await click("findTown");
-  expect(await until("document.getElementById('problem').textContent.includes('No town by that name')"), "one that doesn't exist says so");
-  expect(searches.length === 3 && searches.every((s) => s.url.startsWith("https://geocoding-api.open-meteo.com/v1/search?name=") && !s.headers.Referer && !s.headers.Cookie && !s.url.includes("horse")), "only the town's name is sent out");
-  expect((await run("fetch('https://example.com/').then(() => 'sent', () => 'blocked')")) === "blocked" && searches.length === 3, "and the page can't reach anywhere else");
+  expect(await until("note().includes('No town by that name')"), "one that doesn't exist says so");
+  expect(await run("(() => { const a = document.getElementById('townNote').getBoundingClientRect(), b = document.getElementById('findTown').getBoundingClientRect(); return a.top - b.bottom < 40; })()"), "right beside the button");
+  await run("document.getElementById('town').value = 'offline'; document.getElementById('town').oninput()");
+  await click("findTown");
+  expect(await until("note().includes('town search didn’t answer')"), "and so does a search that is blocked");
+  complaints.splice(0, complaints.length, ...complaints.filter((c) => !c.includes("ERR_BLOCKED_BY_CLIENT")));
+  // The pet is out of reach meanwhile
+  await run("world.reach = false, world.drop()");
+  expect(await until("document.getElementById('status').textContent.startsWith('Lost Pip')") && (await run("!document.getElementById('weatherForm').closest('[hidden]') && document.getElementById('weather').checkVisibility() && !document.getElementById('hop').checkVisibility()")), "without the pet, the weather form stays");
+  await run("document.getElementById('town').value = 'London, Kentucky'; document.getElementById('town').oninput()");
+  await click("findTown");
+  expect(await until("document.getElementById('town').value === 'London, Kentucky, United States' && note().startsWith('Found London, Kentucky')"), "a town can be found all the same, and a state or country narrows it down");
+  await shoot("19-weather-alone");
+  await run("document.getElementById('password').value = 'another horse'");
+  await save();
+  expect(await until("note().startsWith('Ready. Pip gets this') && document.getElementById('password').value === 'another horse'"), "what is saved now waits");
+  const heardSo = petLog.length;
+  await run("world.reach = true");
+  expect((await until("pet?.weather.place === 'London, Kentucky, United States' && note() === 'Pip has it.' && document.getElementById('password').value === ''", 12)) && !petLog.slice(heardSo).includes("another horse"), "and reaches the pet once it is back");
+  await run("document.getElementById('password').value = 'a third horse', parcel = null, document.querySelector('#weatherForm button').click(), weatherRefused()");
+  expect(await run("parcel === null && note() === '' && document.getElementById('password').value !== ''"), "if the pet turns it down, it isn't sent again and again");
+  await run("document.getElementById('password').value = ''");
+  expect(searches.length === 5 && searches.every((s) => s.url.startsWith("https://geocoding-api.open-meteo.com/v1/search?name=") && !s.headers.Referer && !s.headers.Cookie && !s.url.includes("horse")), "only the town's name is sent out");
+  expect((await run("fetch('https://example.com/').then(() => 'sent', () => 'blocked')")) === "blocked" && searches.length === 5, "and the page can't reach anywhere else");
   complaints.splice(0, complaints.length, ...complaints.filter((c) => !c.includes("https://example.com")));
-  await click("forgetWeather");
+  await run("document.getElementById('forgetWeather').click(), show()");   // an older report arrives just then
   expect(await until("pet.weather.network === '' && pet.weather.place === '' && document.getElementById('network').value === ''"), "all of it can be forgotten");
   await run("problem('')");
 
@@ -449,6 +482,80 @@ try {
     await shoot(name);
     await run("copy.remove()");
   };
+  expect(await until("nest.act?.name === 'wave' && $('visitor').firstElementChild.src.endsWith('/wave.png')"), "it waves hello");
+  // Every act from start to end, at the window's real size, on a clock that is turned by hand
+  await run("$('nest').style.cssText = 'inset:auto;left:0;top:0;width:260px;height:280px', Object.defineProperties(nest.window, { innerWidth: { value: 260, configurable: true }, innerHeight: { value: 280, configurable: true } }), null");
+  await run("finish(), nest.lively = nest.next = 1e9, nest.window.clearTimeout(nest.life), nest.window.clearInterval(nest.game)");
+  const everything = (keep) => run(`(() => {
+    const clock = nest.window.performance, real = clock.now.bind(clock), report = {}, wide = nest.window.innerWidth;
+    let now = real();
+    Object.defineProperty(clock, "now", { value: () => now, configurable: true });
+    if (${keep}) window.copies = [];
+    const when = { wave: 0.3, twirl: 0.2, somersault: 0.5, juggle: 1, dance: 1, ball: 1.6, plane: 0.95, sit: 3, peek: 3.6, vanish: 0.4, tea: 1, dream: 1, doze: 2, sulk: 0.5, land: 1.5 };
+    const play = (name, how, x) => {
+      put(x, name === "land" ? 90 : 0);
+      perform(name, how);
+      nest.window.clearInterval(nest.film);
+      const began = now, seen = new Set(), away = [];
+      let shot = false;
+      while (nest.act && now - began < 30000) {
+        now += 33;
+        film();
+        seen.add($("visitor").firstElementChild.src.split("/").at(-1).split(".")[0]);
+        if (${keep} && !shot && x === 70 && now - began > when[name] * 1000) shot = true, copies.push($("nest").cloneNode(true)), delete copies.at(-1).querySelector("#visitor img").dataset.pose;
+      }
+      return { lasted: (now - began) / 1000, ended: !nest.act, x: nest.x, y: nest.y, left: $("things").children.length, shown: $("visitor").style.visibility === "", frames: [...seen] };
+    };
+    for (const name of Object.keys(ACTS)) report[name] = [0, 70, wide - 120].map((x) => play(name, name === "land" ? true : undefined, x));
+    report.thrown = [10, 130, 250].map((x) => play("ball", { x, y: 20, along: 60, down: 0, kicks: 0, thrown: true }, 0));
+    delete clock.now;
+    return { report, wide, ready: nest.ready.map((i) => [i.src, i.complete && i.naturalWidth > 0]) };
+  })()`);
+  const resize = (wide, high) => run(`Object.defineProperties(nest.window, { innerWidth: { value: ${wide}, configurable: true }, innerHeight: { value: ${high}, configurable: true } }), null`);
+  const flat = ({ report, wide }) => Object.entries(report).flatMap(([name, runs]) => runs.map((r) => ({ name, wide, ...r })));
+  const acts = await everything(true), all = flat(acts);
+  await resize(170, 150);   // as small as somebody may make it
+  all.push(...flat(await everything(false)));
+  await resize(260, 280);
+  for (const kind of ["owl", "fox", "fairy"]) expect(await run(`Promise.all(FRAMES.map((name) => { const i = new Image(); i.src = 'pictures/${kind}/' + name + '.png'; return i.decode().then(() => i.naturalWidth === 40); })).then((all) => all.every(Boolean))`), `the ${kind} can do all of it too`);
+  console.log("  " + Object.entries(acts.report).map(([name, runs]) => `${name} ${runs[1].lasted.toFixed(1)} s`).join(", "));
+  expect(all.length === 96 && all.every((r) => r.ended && r.lasted > 1 && r.lasted < 16), "everything it does there comes to an end");
+  expect(all.every((r) => r.y === 0 && r.x >= 0 && r.x <= r.wide - 120 && r.left === 0 && r.shown), "and leaves it standing in its window, with everything put away");
+  expect(acts.ready.length === 23 && acts.ready.every(([, ok]) => ok), "all the pictures for it are there");
+  expect(await run("[...TRICKS, ...QUIET, 'land'].sort().join() === Object.keys(ACTS).sort().join() && Object.values(IN_MOOD).flat().every((name) => ACTS[name]) && Object.keys(IN_MOOD).every((mood) => MOODS[mood])"), "each of them can come up");
+  await run("window.wall = document.createElement('div'), wall.style.cssText = 'position:fixed;inset:0;z-index:9;background:#fff;zoom:0.52', wall.append(Object.assign(copies[0].cloneNode(true), { hidden: true })), copies.forEach((c, i) => { c.style.cssText = `position:absolute;inset:auto;left:${10 + (i % 5) * 280}px;top:${10 + Math.floor(i / 5) * 300}px;width:${nest.window.innerWidth}px;height:${nest.window.innerHeight}px`, wall.append(c); }), document.body.append(wall)");
+  await wait(300);
+  writeFileSync(join(SHOTS, "20-acts.png"), Buffer.from((await call("Page.captureScreenshot", { clip: { x: 0, y: await run("scrollY"), width: 735, height: 470, scale: 1.92 } })).data, "base64"));
+  await run("wall.remove()");
+  // Which ones, and when
+  expect(await run(`(() => { const real = pet, met = {}; for (const mood of ['content', 'grumpy', 'sleepy', 'daydreaming']) { met[mood] = new Set(); for (let i = 0; i < 60; i++) pet = { ...real, mood }, actUp(), met[mood].add(nest.act.name); finish(); } pet = real; return met.content.size === 12 && !met.content.has('sulk') && [...met.grumpy].join() === 'sulk' && [...met.sleepy].sort().join() === 'doze,tea' && [...met.daydreaming].sort().join() === 'dream,tea'; })()`), "what it does suits its mood");
+  await run("nest.done = [], nest.lively = 0, live(), nest.window.clearTimeout(nest.life)");
+  expect(await run("nest.act !== null && nest.lively > nestTime() + 13"), "it starts on something by itself, and then takes its time");
+  await run("finish()");
+  // Picking it up, and throwing a ball
+  await run(`window.hold = (type, x, y) => $('visitor').dispatchEvent(new nest.window.PointerEvent(type, { clientX: x, clientY: y, pointerType: 'mouse', pointerId: 1, buttons: type === 'pointerup' ? 0 : 1, bubbles: true }));
+    $('visitor').setPointerCapture = () => {}; put(0, 0); window.low = nest.window.innerHeight - 60`);
+  await run("hold('pointerdown', 60, low), hold('pointermove', 63, low)");
+  expect(await run("!nest.held && nest.y === 0"), "a click doesn't pick it up");
+  await run("hold('pointermove', 120, low - 80)");
+  expect(await run("nest.held && nest.x === 60 && nest.y === 80 && /hang[12].png$/.test($('visitor').firstElementChild.src)"), "dragging does");
+  await run("hold('pointermove', 900, -900)");
+  expect(await run("nest.x === nest.window.innerWidth - 120 && nest.y === nest.window.innerHeight - 120"), "but not out of its window");
+  await run("nest.lively = 0, live(), nest.window.clearTimeout(nest.life)");
+  expect(await run("nest.act === null"), "it does nothing else meanwhile");
+  await run("hold('pointermove', 120, low - 60), hold('pointerup', 120, low - 60), $('visitor').click()");
+  expect(await run("!nest.held && nest.act.name === 'land' && !$('visitor').classList.contains('bounce')"), "let go, it falls");
+  expect(await until("nest.act === null && nest.y === 0 && pet.mood === 'happy'", 9), "lands on its feet, and liked it");
+  await run("hold('pointerdown', 60, low); for (let i = 0; i < 9; i++) hold('pointermove', i % 2 ? 60 : 140, low - 50); hold('pointerup', 60, low - 50)");
+  expect(await until("/dizzy[12].png$/.test($('visitor').firstElementChild.src)", 9), "shaken, it gets dizzy");
+  await run("hold('pointerdown', 60, low), hold('pointermove', 120, low - 80), $('visitor').hidden = true, letGoOfIt()");
+  expect(await run("!nest.held && nest.y === 0 && nest.act === null"), "called away in the middle of it, it is let go");
+  await run("$('visitor').hidden = false, $('sketches').dispatchEvent(new nest.window.MouseEvent('click', { clientX: 200, clientY: 40 }))");
+  expect(await run("nest.act.name === 'ball' && nest.act.ball.thrown"), "a click on the wall throws a ball");
+  await run("$('sketches').dispatchEvent(new nest.window.MouseEvent('click', { clientX: 60, clientY: 40 }))");
+  expect(await run("nest.act.ball.x === 42 && $('things').children.length === 1"), "another click throws the same one");
+  expect(await until("nest.act === null", 14), "which it brings to an end");
+  await run("nest.lively = 1e9, nest.life = nest.window.setTimeout(live, 1500), nest.game = nest.window.setInterval(playWithCursor, 100)");
   await run("for (let i = 0; i < 3; i++) sketch(), nest.sketches.at(-1).cells = 101; redraw()");
   expect((await run("new Set(nest.sketches.map((s) => s.shelf)).size")) === 3, "its drawings don't cover each other");
   await portrait("20-hop");
@@ -485,6 +592,11 @@ try {
     window.point = (type, more = {}) => (type === 'pointerleave' ? nest.window.document.documentElement : nest.window.document).dispatchEvent(new nest.window.PointerEvent(type, { clientX: at.x, clientY: at.y, pointerType: 'mouse', bubbles: true, ...more }));
     window.nudge = (x, y) => { at.x += x, at.y += y, at.trail.push([at.x, at.y]); if (!at.out) point('pointermove'); };
     window.fidget = () => { let way = 1; window.hand = setInterval(() => nest.pull ? clearInterval(hand) : (at.x += way = -way, point('pointermove')), 150); }`);
+  await run("finish(), nest.lively = 1e9; perform('juggle'), point('pointermove'), nest.cursor.since -= 9, playWithCursor()");
+  expect(await run("nest.act.name === 'juggle' && nest.pull === null"), "it finishes a trick before it comes over");
+  await run("perform('tea'), playWithCursor()");
+  expect(await run("nest.act === null"), "but puts its tea down at once");
+  await run("nest.cursor = null, put(0)");
   await run("point('pointermove', { pointerType: 'touch' })");
   expect(await run("nest.cursor === null"), "a finger isn't a cursor");
   await run("point('pointermove'), nest.cursor.since -= 9, nest.cursor.moved -= 3, playWithCursor()");
