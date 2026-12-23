@@ -34,7 +34,8 @@ function showGames() {
   } else {
     hidePeeker();
   }
-  if (!tag) showTagResult();
+  if (tag?.here && pet.tagging === false) stopTag(false, "% had to go home.");
+  else if (!tag && !leaving) showTagResult();
 }
 
 // ---------------------------------------------------------------- cursor tag
@@ -44,13 +45,16 @@ const NOT_NOW = {
   asleep: "% is asleep. Try again in the morning.", focused: "% is concentrating. Try again after the session.",
   unwell: "% feels unwell. Tap the pet to see why.", grumpy: "% needs a moment first.",
 };
+const COMES = 4;     // seconds it may take to get here
 let tag = null;      // the game going on
+let leaving = 0;     // after one, until the pet goes home
 let lastTag = null;  // how long the last one took
+let cutShort = "";   // or why there wasn't one
 
 function showTagResult() {
   const seconds = (n) => (n === 1 ? "1 second" : `${n} seconds`);
   const best = pet.tag ? ` Your best is ${seconds(pet.tag)}.` : "";
-  $("tagResult").textContent = NOT_NOW[pet.mood] ? say(NOT_NOW[pet.mood]) : lastTag === null ? best.trim() : `Caught after ${seconds(lastTag)}.${best}`;
+  $("tagResult").textContent = NOT_NOW[pet.mood] ? say(NOT_NOW[pet.mood]) : cutShort ? say(cutShort) + best : lastTag === null ? best.trim() : `Caught after ${seconds(lastTag)}.${best}`;
   $("startTag").disabled = Boolean(NOT_NOW[pet.mood]) || Boolean(pet.hiding);
 }
 
@@ -95,34 +99,57 @@ class Hunter {
 
 function startTag(event) {
   const field = $("field").getBoundingClientRect();
-  tag = { hunter: new Hunter(field.width, field.height), target: null, last: null, away: 0 };
+  tag = { hunter: new Hunter(field.width, field.height), target: null, last: null, away: 0, here: false, asked: performance.now() };
+  tag.beat = setInterval(() => send({ tagging: true }).catch(() => {}), 8000);
   follow(event);
   lastTag = null;
+  cutShort = "";
   $("startTag").hidden = true;
   $("field").classList.add("on");
-  $("tagResult").textContent = "Run!";
+  $("tagResult").textContent = say("% is on its way.");
   send({ tag: true }).catch(() => {});
   requestAnimationFrame(playTag);
 }
 
-function stopTag(caught = false) {
-  if (!tag) return;
-  const seconds = Math.floor(tag.hunter.time);
-  tag = null;
+function arrive() {   // it has left its own screen, so it can appear here
+  tag.here = true;
+  place(tag.hunter.x, tag.hunter.y);
+  pose($("chaser"), "playful");
+  $("chaser").hidden = false;
+  $("tagResult").textContent = "Run!";
+}
+
+function goHome(message) {   // out of the field first, and only then back on its own screen
+  leaving = 0;
+  $("chaser").hidden = true;
   $("startTag").hidden = false;
+  send(message).catch(() => {});
+}
+
+function stopTag(caught = false, why = "") {
+  if (!tag) return;
+  cutShort = why;
+  const seconds = Math.floor(tag.hunter.time);
+  clearInterval(tag.beat);
+  tag = null;
   $("field").classList.remove("on");
-  pose($("chaser"), caught ? "happy" : "playful");
-  if (!caught) return pet && showTagResult();
+  if (!caught) return goHome({ tag: false }), pet && showTagResult();
   lastTag = seconds;
   pet.tag = Math.max(pet.tag, seconds);
   showTagResult();
-  change({ tagged: seconds });
+  pose($("chaser"), "happy");
+  leaving = setTimeout(goHome, 1500, { tagged: seconds });
 }
 
 function playTag(now) {
   if (!tag) return;
   const seconds = Math.min((now - (tag.last ?? now)) / 1000, 0.05);
   tag.last = now;
+  if (!tag.here) {
+    if (pet?.tagging !== false) arrive();   // before version 0.21 it didn't say, and stayed on its own screen too
+    else if (now - tag.asked > COMES * 1000) return stopTag(false, "% can’t come right now.");
+    return requestAnimationFrame(playTag);
+  }
   const { hunter, target } = tag;
   if (!target) {   // it waits for you to come back, though not for ever
     tag.away += seconds;

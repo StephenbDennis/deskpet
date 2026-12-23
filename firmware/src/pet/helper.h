@@ -1,6 +1,5 @@
-// Focus sessions, the break and bedtime signs, and play time.
+// Focus sessions, and the break and bedtime signs.
 #pragma once
-#include "playtime.h"
 #include "signs.h"
 #include "state.h"
 
@@ -20,11 +19,5 @@ void followSigns(uint32_t now);
 void answerSign(uint32_t now);     // a tap on the pet holding it
 void nextStretch(uint32_t now);
 void stopStretch();
-
-extern PlayTime play;
-bool canPlay();
-void startPlay();
-void stopPlay();                   // lets go of the cursor at once
-void followPlay(uint32_t now);
 
 }  // namespace pet

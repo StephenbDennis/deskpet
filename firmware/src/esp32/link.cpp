@@ -48,7 +48,11 @@ const uint8_t REPORT_MAP[] = {
 // Bluetooth calls back on its own task, so everything below is shared.
 std::mutex shared;
 Peers peers;
-std::vector<std::string> inbox;
+struct Message {
+  std::string text;
+  bool fromComputer;
+};
+std::vector<Message> inbox;
 uint32_t passkey = 0, passkeyAt = 0;
 
 bool cablePage = false;      // a page said hello over USB
@@ -61,7 +65,7 @@ void take(std::string& buffer, const char* data, size_t n, Peer* from) {   // sp
       continue;
     }
     if (from && buffer.find("\"hello\"") != std::string::npos) from->page = true;
-    if (!buffer.empty() && inbox.size() < 16) inbox.push_back(buffer);
+    if (!buffer.empty() && inbox.size() < 16) inbox.push_back({buffer, from && from == peers.computer()});
     buffer.clear();
   }
 }
@@ -290,7 +294,7 @@ Link link() {
   return {p != nullptr, passkey, p && p->capsLock};
 }
 
-bool receive(std::string& message) {
+bool receive(std::string& message, bool& fromComputer) {
   readCable();
   pump();
   static uint32_t checked = 0;
@@ -300,7 +304,8 @@ bool receive(std::string& message) {
     peers.forgetGone([](uint16_t handle) { return ble_gap_conn_find(handle, nullptr) == 0; });
   }
   if (inbox.empty()) return false;
-  message = inbox.front();
+  message = inbox.front().text;
+  fromComputer = inbox.front().fromComputer;
   inbox.erase(inbox.begin());
   return true;
 }

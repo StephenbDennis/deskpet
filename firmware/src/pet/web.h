@@ -5,6 +5,6 @@
 namespace pet {
 
 void tellState();                           // sends the page everything it shows
-bool handleJson(const std::string& text);   // false if the text isn't a message from the page
+bool handleJson(const std::string& text, bool fromComputer);   // false if the text isn't a message from the page
 
 }  // namespace pet

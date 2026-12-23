@@ -59,15 +59,6 @@ class Canvas {
         if (uint8_t c = p.cells[j / 2 * p.w + i / 2]) cell(x + i, y + j, c);
   }
 
-  void turnOver() {   // upside down
-    for (int y = 0; y < H / 2; y++)
-      for (int x = 0; x < W; x++) {
-        uint8_t c = cells_[y][x];
-        cells_[y][x] = cells_[H - 1 - y][W - 1 - x];
-        cells_[H - 1 - y][W - 1 - x] = c;
-      }
-  }
-
   // Sends only the cells that changed since last time, or everything if `all`.
   // Only the top `rows` rows are touched. Returns how many pixels were sent.
   int show(lgfx::LGFXBase& g, bool all = false, int rows = H) {

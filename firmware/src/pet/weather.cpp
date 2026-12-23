@@ -128,6 +128,7 @@ void followWeather(uint32_t now) {
     int64_t utc = -1;
     Lookup r = board::lookedUp(body, utc);
     if (r == Lookup::Busy) return;
+    saveMemory(false);
     if (outdated) {
       outdated = false;
       last = Lookup::None;
@@ -144,9 +145,11 @@ void followWeather(uint32_t now) {
   }
   if (!station.ready() || !reached(now, next) || (last == Lookup::WrongPassword && failures)) return;   // the same password won't work next time
   if (finger.down || control.active() || board::link().passkey) return;   // Wi-Fi and Bluetooth share a radio
+  if (cardFault) return;                   // its medicine fills the card again, which takes the same memory
   board::log("weather: checking");
   last = Lookup::Busy;
   tellPages = true;
+  saveMemory(true);
   board::lookUp(station.network, station.password, FORECAST_HOST, forecastPath(station.lat, station.lon));
 }
 

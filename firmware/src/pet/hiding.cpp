@@ -56,7 +56,7 @@ void hideIn(int where, uint32_t now) {
 }
 
 void startHiding(uint32_t now) {
-  if (elsewhere() || card || play.on() || focusing() || game.playing() || performing() || !cheerful()) return;
+  if (elsewhere() || card || focusing() || game.playing() || performing() || !cheerful()) return;
   static int last = -1;
   int next;
   do next = randomBelow(PLACES);
@@ -110,7 +110,7 @@ void followHiding(uint32_t now) {
     asking = false;                       // no page is open, so a room it is
     tellPages = true;
   }
-  if (card || sign != Sign::None || isAsleep() || focusing() || play.on() || world.dawn || !cheerful()) return comeOut("something came up");
+  if (card || sign != Sign::None || isAsleep() || focusing() || world.dawn || !cheerful()) return comeOut("something came up");
   if (now - since >= WINS) {
     comeOut("it wins");
     if (isWithin(WAITS, lastFinger, now)) mood.achieve(now);

@@ -10,8 +10,8 @@ namespace {
 
 constexpr uint32_t PATIENCE = 3 * MINUTE;
 constexpr uint32_t PRESSED = 0xFFD58A, PAD = 0xEEDFC6, REST = 0xE3CFB0;
-constexpr int TOP = 46, PAD_BOTTOM = 266, STRIP = 200, PLAY_TOP = 206;
-const int TAB_ENDS[] = {76, 122, 200, 240};
+constexpr int TOP = 46, PAD_BOTTOM = 266, STRIP = 200;
+const int TAB_ENDS[] = {90, 152, 240};
 constexpr uint8_t SHIFT = 2, WIN = 8;                      // modifier keys
 constexpr uint16_t NEXT = 0xB5, PREVIOUS = 0xB6, PLAY = 0xCD, MUTE = 0xE2, LOUDER = 0xE9, SOFTER = 0xEA;
 
@@ -66,9 +66,9 @@ void words(const char* text, int x, int y, uint32_t colour) {
 }
 
 void drawPage(Tab tab, bool connected) {
-  static const char* const NAMES[] = {"Touchpad", "Media", "Shortcuts", "Play"};
+  static const char* const NAMES[] = {"Touchpad", "Media", "Shortcuts"};
   g().fillScreen(PAPER);
-  tabs(NAMES, TAB_ENDS, 4, (int)tab);
+  tabs(NAMES, TAB_ENDS, 3, (int)tab);
   if (!connected) {
     words("No computer is connected.", 120, 92, INK);
     words("Is yours awake, with its", 120, 124, SOFT);
@@ -88,17 +88,6 @@ void drawPage(Tab tab, bool connected) {
     words("Tap to click", 104, 156, SOFT);
     words("Tap, then slide, to drag", 104, 174, SOFT);
     return twoButtons("Right click", "Done");
-  }
-  if (tab == Tab::Play) {
-    words("Play time", 120, 66, INK);
-    line("For 10 minutes, your cursor", 96);
-    line("gets a tug now and then.", 113);
-    line("Never a click or a key press.", 130);
-    line("Tap me within 10 seconds", 158);
-    line("to win, or later to stop.", 175);
-    if (play.on()) button(12, PLAY_TOP, 216, 44, "Stop");
-    else if (canPlay()) button(12, PLAY_TOP, 216, 44, "Start");
-    else words(isAsleep() ? named(" is asleep now.", "Asleep now.").c_str() : "Not during a focus session.", 120, PLAY_TOP + 22, INK);
   }
   int count;
   const Key* keys = keysOf(tab, count);
@@ -131,7 +120,6 @@ void showControls(Tab tab) {
     if (finger.down) used = now;
     if (boot.pressed) {
       control.stop();
-      stopPlay();
       hush();
       board::log("control stopped");
       break;
@@ -152,7 +140,7 @@ void showControls(Tab tab) {
     }
     if (finger.pressed && finger.at.y < 40) {
       int i = 0;
-      while (i < 3 && finger.at.x >= TAB_ENDS[i]) i++;
+      while (i < 2 && finger.at.x >= TAB_ENDS[i]) i++;
       Tab wanted = (Tab)i;
       if (wanted == tab) continue;
       tab = wanted;
@@ -167,14 +155,6 @@ void showControls(Tab tab) {
       continue;
     }
     if (!connected) continue;
-    if (tab == Tab::Play) {
-      if (!finger.pressed || finger.at.y < PLAY_TOP - 4 || finger.at.y > PLAY_TOP + 50) continue;
-      control.stop();
-      if (play.on()) stopPlay();
-      else if (canPlay()) startPlay();
-      else continue;
-      break;
-    }
     if (tab == Tab::Touchpad) {
       if (finger.pressed && finger.at.y < TOP - 2) continue;
       Trackpad::Moves m = pad.follow(finger, now);

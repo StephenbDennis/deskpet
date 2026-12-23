@@ -138,6 +138,10 @@ function wake() {
     const lines = (text += d).split("\n");
     text = lines.pop();
     for (const line of lines) {
+      if (line.startsWith("!mouse ")) {   // the pet moves the cursor, which only the small window shows here
+        run(`window.nudge?.(${line.split(" ").slice(1).join()})`).catch(() => {});
+        continue;
+      }
       petLog += line + "\n";
       run(`world.hear(${JSON.stringify(line.replace(/^>/, "") + "\n")})`).catch(() => {});
     }
@@ -151,6 +155,11 @@ const fresh = async () => {
   await until("document.readyState === 'complete' && Boolean(window.world)");
   wake();
 };
+const WATCH = `window.crowd = 0, window.look = () => {   // the most places the pet was in at once
+  const seen = [...document.querySelectorAll('#portrait:not(.gone), #chaser, #peeker')].filter((e) => e.checkVisibility()).length + (nest && !$('visitor').hidden ? 1 : 0);
+  crowd = Math.max(crowd, seen);
+  requestAnimationFrame(look);
+}, look()`;
 const text = (id) => run(`document.getElementById("${id}").textContent`);
 const click = (id) => run(`document.getElementById("${id}").click()`);
 const type = (id, value) => run(`(() => { const e = document.getElementById("${id}"); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")); })()`);
@@ -293,14 +302,15 @@ try {
 
   await run("scrollTo(0, 0)");
   expect(await run("document.getElementById('peeker').hidden && !document.getElementById('play').hidden"), "nobody peeks out before hide and seek");
-  pet.stdin.write("time 14:20\nroom 3\n!skip 3\n");
+  pet.stdin.write("time 14:20\nroom 3\n");
   let hid = false;
   for (let i = 0; i < 25 && !hid; i++) {   // it picks the page about one time in three
-    pet.stdin.write("!tap 210 296\n");
-    await until("pet.hiding > 0", 4);
-    hid = await until("pet.hiding === 2 && !document.getElementById('peeker').hidden", 0.4) && petLog.includes("hides on the web page");
-    if (!hid) pet.stdin.write("!skip 100\n");
-    if (!hid) await until("pet.hiding === 0", 4);
+    pet.stdin.write("!skip 3\n!tap 210 296\n");
+    if (!(await until("pet.hiding > 0"))) continue;
+    hid = (await run("pet.hiding === 2")) && (await logs("hides on the web page")) && (await until("pet.hiding === 2 && !document.getElementById('peeker').hidden"));
+    if (hid) break;
+    pet.stdin.write("!tap 210 296\n");    // the toy box again, which ends the game
+    await until("pet.hiding === 0");
   }
   expect(hid, "in hide and seek, it sometimes hides on the page");
   expect((await text("status")).startsWith("Pip is hiding") && (await run("getComputedStyle(document.getElementById('portrait')).visibility")) === "hidden", "and the page says to look for it");
@@ -335,8 +345,11 @@ try {
   const field = await run("(() => { const r = document.getElementById('field').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()");
   const move = (x, y) => call("Input.dispatchMouseEvent", { type: "mouseMoved", x: field.x + x, y: field.y + y });
   await until("!document.getElementById('startTag').disabled");
+  await run(WATCH);
+  expect(await run("document.getElementById('chaser').hidden && !document.getElementById('portrait').classList.contains('gone')"), "before a game nobody is in the field, as the pet is on its own screen");
   for (const type of ["mousePressed", "mouseReleased"]) await call("Input.dispatchMouseEvent", { type, x: field.x + field.width / 2, y: field.y + field.height / 2, button: "left", clickCount: 1 });
   expect(await until("tag !== null && document.getElementById('startTag').hidden"), "cursor tag starts");
+  expect((await until("tag?.here && pet.tagging && !document.getElementById('chaser').hidden")) && petLog.includes("hops into the field"), "the pet leaves its own screen for the field");
   await move(field.width - 40, 60);
   await wait(900);
   await shoot("14-cursor-tag");
@@ -344,6 +357,12 @@ try {
   expect(await until("document.getElementById('tagResult').textContent.includes('Come back')"), "it waits when the cursor leaves");
   await move(field.width - 60, 200);
   expect(await until("tag === null && document.getElementById('tagResult').textContent.startsWith('Caught after')", 15) && (await logs("cursor tag, ")), "and catches a cursor that stands still");
+  expect((await until("pet.tagging === false && document.getElementById('chaser').hidden && !document.getElementById('startTag').hidden")) && petLog.split("hops into the field").at(-1).includes("back in its room"), "then it goes home");
+  await run("startTag({ clientX: 0, clientY: 0 })");
+  await until("tag?.here");
+  pet.stdin.write("!tap 120 260\n");      // the sign on its own screen
+  expect(await until("tag === null && pet.tagging === false && document.getElementById('chaser').hidden && document.getElementById('tagResult').textContent.startsWith('Pip had to go home.')"), "called home in the middle of a game, it goes");
+  expect((await run("crowd")) === 1, "and it was only ever in one place");
   await run("pet.tag = 0, send({ hello: 1 })");   // so that what comes next is from the pet
   expect(await until("pet.tag > 0 && document.getElementById('tagResult').textContent.includes('Your best is')"), "the pet remembers the best time");
   await shoot("15-caught");
@@ -448,12 +467,57 @@ try {
   await portrait("21-reminder");
   pet.stdin.write("!tap 180 295\n");
   expect(await until("pet.hop === 1 && !$('visitor').hidden && $('nestNote').textContent === ''", 9), "and it comes back once that is done");
+  await until("nestTime() > 2");
   await run("$('visitor').click(); window.floating = nest.window; pet = { ...pet, hop: 0 }; showHop()");
   expect(await until("nest === null && floating.closed && document.getElementById('nest').hidden && document.getElementById('nest').parentNode === document.body") && (await until("pet.hop === 0 && !document.getElementById('startHop').hidden")), "called home on its own screen, the window closes");
   await run("startHop()");
   await until("nest && pet.hop === 1");
   await click("endHop");
   expect(await until("nest === null && pet.hop === 0") && petLog.includes("the window closed"), "it can be sent home and asked over again");
+
+  // The cursor in that window, which the pet's own mouse moves here as it would in Windows
+  pet.stdin.write("!computer 1\n!skip 60\n");
+  await run(WATCH);
+  await run("startHop()");
+  await run("for (const hop of [1, 0]) pet = { ...pet, hop }, showHop()");
+  expect(await until("nest && pet.hop === 1 && pet.computer"), "late news of the window before doesn't close a new one");
+  await run(`window.at = { x: 200, y: 150, out: false, trail: [] };
+    window.point = (type, more = {}) => (type === 'pointerleave' ? nest.window.document.documentElement : nest.window.document).dispatchEvent(new nest.window.PointerEvent(type, { clientX: at.x, clientY: at.y, pointerType: 'mouse', bubbles: true, ...more }));
+    window.nudge = (x, y) => { at.x += x, at.y += y, at.trail.push([at.x, at.y]); if (!at.out) point('pointermove'); };
+    window.fidget = () => { let way = 1; window.hand = setInterval(() => nest.pull ? clearInterval(hand) : (at.x += way = -way, point('pointermove')), 150); }`);
+  await run("point('pointermove', { pointerType: 'touch' })");
+  expect(await run("nest.cursor === null"), "a finger isn't a cursor");
+  await run("point('pointermove'), nest.cursor.since -= 9, nest.cursor.moved -= 3, playWithCursor()");
+  expect(await run("nest.pull === null && nest.x === 0"), "a cursor that lies still in the pet's window is left alone");
+  await run("fidget()");
+  expect((await until("nest.pull !== null && nest.x > 60 && $('visitor').firstElementChild.src.endsWith('mischievous.png')", 9)) && (await logs("pulls the cursor")), "one that moves is joined by the pet, which grabs it");
+  expect((await until("nest.pull === null && at.trail.length > 10")) && (await logs("lets go of the cursor")), "pulls it along, and lets go again");
+  const trail = await run("at.trail"), wide = await run("nest.window.innerWidth"), high = await run("nest.window.innerHeight");
+  console.log(`  pulled from 200, 150 to ${trail.at(-1)} in ${trail.length} moves, in a window of ${wide} by ${high}`);
+  expect(trail.every(([x, y]) => x >= 45 && x <= wide - 45 && y >= 45 && y <= high - 45) && Math.abs(trail.at(-1)[0] - 200) > 40, "always inside the window");
+  const again = async () => {   // without waiting for the breaks it takes
+    pet.stdin.write("!skip 7\n");
+    await run("nest.rested = 0, at.out = false, at.trail = [], point('pointermove'), nest.cursor.since -= 5, fidget()");
+    const pulls = await until("nest.pull !== null && at.trail.length > 3", 9);
+    await run("clearInterval(hand)");
+    return pulls;
+  };
+  expect(await again(), "after a break it does so again");
+  await run("at.out = true, point('pointerleave')");
+  await wait(250);
+  const moves = await run("at.trail.length");
+  await wait(600);
+  expect((await run("nest.cursor === null && nest.pull === null")) && (await run("at.trail.length")) === moves, "once the cursor has left the window, nothing moves it");
+  await again();
+  await run("at.x += Math.sign(at.x - nest.pull.x) * 60, point('pointermove')");
+  expect(await until("nest.pull === null && pet.mood === 'happy'"), "pulling back harder wins, which it likes");
+  await again();
+  await run("point('pointerdown', { buttons: 1 })");
+  expect(await run("nest.pull === null"), "a click makes it let go");
+  await click("endHop");
+  await until("nest === null && pet.hop === 0");
+  expect((await run("crowd")) === 1, "and on the computer too, it was only ever in one place");
+  pet.stdin.write("!computer 0\n");
 
   const before = await run("world.connects");
   await run("world.reach = false; world.drop()");

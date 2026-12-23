@@ -369,21 +369,6 @@ void rub(uint32_t now, bool ending = false) {
   }
 }
 
-// During play time: a tap in time wins, and any other tap ends it.
-void catchPet(uint32_t now) {
-  if (play.grab(now, randomBelow(1u << 30))) {
-    board::log("gotcha, %d", play.caught());
-    if (control.active()) control.stop();
-    placePet(petX() > 20 ? 20 : petX());
-    mood.caught(now);
-    say(Sound::Giggle);
-    kind(1);
-    treated(Nature::Cheeky, 1);
-  } else if (!play.justEscaped(now)) {
-    stopPlay();
-  }
-}
-
 void tapPet(uint32_t now, Opens& page) {
   Mood m = mood.mood();
   if (m == Mood::Unwell) {
@@ -399,7 +384,6 @@ void tapPet(uint32_t now, Opens& page) {
     page = Opens::Letter;
     return;
   }
-  if (m == Mood::Mischievous && play.on()) return catchPet(now);
   if (m == Mood::Curious && found >= 0) {
     askedAt = now | 1;
     return;
@@ -481,13 +465,10 @@ Opens handleTouch(uint32_t now) {
       if (touch.tickled) treated(Nature::Cheeky, 2);
       else if (touch.stroked >= PETTED) treated(Nature::Cuddly, touch.stroked >= CUDDLED ? 3 : 1);
       if (touch.tickled || touch.stroked >= PETTED) kind(1);
-    } else if (took < 600 && play.upsideDown()) {   // everything is somewhere else, so anywhere will do
-      catchPet(now);
-    } else if (took < 600 && play.hiding() && overPet(touch.start)) {   // in front of whatever it hides behind
-      catchPet(now);
     } else if (took < 600 && hiddenAt(touch.start)) {
       findPet(now);
     } else if (took < 600 && away() && signHas(touch.start)) {
+      leaveTag("called");
       hopHome("called");
     } else if (took < 600 && !tapThing(touch.start, now, page) && petIn(room)) {
       tapPet(now, page);
@@ -580,7 +561,7 @@ void followDawn(uint32_t now) {
 void shine(uint32_t now) {
   int target = screenLevel(world, mood, settings, now - lastTouch);
   bool visiting = room != homeRoom();   // looking around at night
-  if ((card || visiting || sign != Sign::None || play.on()) && target < pageLight()) target = pageLight();
+  if ((card || visiting || sign != Sign::None) && target < pageLight()) target = pageLight();
   if (world.dawn) {
     int light = 255 * settings.brightness / 100 * world.dawn / 1000;
     if (target < light) target = light;
@@ -594,7 +575,7 @@ void shine(uint32_t now) {
   Colour c = silenced    ? Colour{0, 0, 0}
              : world.dawn ? sunriseColour(world.dawn, settings)
              : asking()   ? reminderColour(world, mood, settings)
-             : play.on()  ? controlColour(world, mood, settings)
+             : pulling()  ? controlColour(world, mood, settings)
              : letters() && !isQuiet(world) && !focusing() ? doodleColour(world, mood, settings)
                           : ledColour(world, mood, settings);
   board::led(c.r, c.g, c.b);
@@ -732,8 +713,9 @@ void backToPet() {   // after something covered the whole screen
 void handleMessages() {   // JSON from the web page, or a word typed over USB
   std::string text;
   int h, m;
-  while (board::receive(text)) {
-    if (handleJson(text)) continue;
+  bool fromComputer;
+  while (board::receive(text, fromComputer)) {
+    if (handleJson(text, fromComputer)) continue;
     if (sscanf(text.c_str(), "time %d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) {
       int64_t t = board::localTime();
       board::setLocalTime((t < 0 ? 0 : t / 86400 * 86400) + h * 3600 + m * 60);
@@ -850,17 +832,13 @@ void run() {
       if (before == Mood::Startled && after != before && finger.down) treated(Nature::Cuddly, 3);   // coaxed back
     }
     if (page != Opens::Nothing) {
-      if (control.active()) control.stop();   // nothing tugs while a page is open
+      releaseCursor();   // nothing moves it while a page is open
       openPage(page);
-      if (boot.pressed && play.on()) {   // it closed the page, but this matters more
-        stopPlay();
-        hush();
-      }
       backToPet();
       now = world.now;
       tellPages = true;
-    } else if (boot.pressed && play.on()) {
-      stopPlay();
+    } else if (boot.pressed && pulling()) {
+      releaseCursor();
       hush();
       board::log("control stopped");
     } else if (boot.pressed) {
@@ -872,7 +850,6 @@ void run() {
     followFocus(now);
     mood.update(world);
     followSigns(now);
-    followPlay(now);
     followRooms(now);
     followGame(now);
     followFlight(now);

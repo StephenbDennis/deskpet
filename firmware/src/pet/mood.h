@@ -55,8 +55,7 @@ class MoodEngine {
   void beginFocus(uint32_t now);              // The pet concentrates until told otherwise
   void endFocus(uint32_t now, bool finished);
   void worry(uint32_t now) { feel(Mood::Worried, now, 60000); }         // holds up a sign
-  void setMischief(bool on) { mischief_ = on; }   // during play time
-  void caught(uint32_t now) { feel(Mood::Happy, now, 8000); }
+  void setMischief(bool on) { mischief_ = on; }   // while it pulls the cursor
   void setUnwell(bool unwell) { unwell_ = unwell; }   // a fault that needs a person
   void show(Mood m, uint32_t now, uint32_t lasts) { feel(m, now, lasts); }   // for testing
 

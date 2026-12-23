@@ -22,6 +22,8 @@ constexpr int PEEK_X = 38, HIDDEN_X = 46;    // behind the right edge of the scr
 
 Animation body, backdrop, deskFront, tricks, held, ears;   // only what is on screen is kept in memory, and the tricks once used
 bool useCard = false;                        // play animations from the memory card
+bool saving = false, unwritten = false;      // Wi-Fi needs the memory; and another animal's drawings have to wait for it
+bool cardNow() { return useCard && !saving; }
 
 const Picture* const HOURGLASSES[] = {&hourglass_0, &hourglass_1, &hourglass_2, &hourglass_3};
 const Picture* const NOTES[Tasks::MOST] = {&note_0, &note_1, &note_2, &note_3, &note_4};
@@ -30,8 +32,8 @@ constexpr int TRICKING = MOODS, HELD = MOODS + 1, EARS = MOODS + 2;   // the dra
 static_assert(POSES == MOODS + 3 && sizeof(animal_sheets) / sizeof(animal_sheets[0]) == ANIMALS, "every animal has every pose");
 
 const Sheet& poseOf(int pose) { return *animal_sheets[(int)animal][pose]; }
-const Picture& trickFrame(int i) { return tricks.load(poseOf(TRICKING), canvas, useCard), tricks.frame(i); }   // loads only what isn't there yet
-const Picture& heldFrame(int i) { return held.load(poseOf(HELD), canvas, useCard), held.frame(i); }
+const Picture& trickFrame(int i) { return tricks.load(poseOf(TRICKING), canvas, cardNow()), tricks.frame(i); }   // loads only what isn't there yet
+const Picture& heldFrame(int i) { return held.load(poseOf(HELD), canvas, cardNow()), held.frame(i); }
 
 struct Look {
   const Picture* eyes;   // null if they are part of the body
@@ -212,14 +214,14 @@ Spot spotOf(Room r) {   // where the pet stands
 }
 
 void loadArt(const Sheet& pose, Room r) {
-  body.load(pose, canvas, useCard);
-  backdrop.load(sheetOf(r), canvas, useCard);
+  body.load(pose, canvas, cardNow());
+  backdrop.load(sheetOf(r), canvas, cardNow());
   bool fine = body.fromCard() && backdrop.fromCard();
   if (r == Room::Desk) {
-    deskFront.load(sheet_deskfront, canvas, useCard);
+    deskFront.load(sheet_deskfront, canvas, cardNow());
     fine &= deskFront.fromCard();
   }
-  if (!useCard || fine) return;
+  if (!cardNow() || fine) return;
   board::log("memory card trouble, using the built-in pictures");
   useCard = false;
   cardFault = true;
@@ -386,10 +388,7 @@ void drawPet(Room shown, int floor) {
   const Look& look = lookOf(m);
   const int spot = spotOf(shown).x;
   const bool living = shown == Room::Living;
-  if (play.hiding() && m == Mood::Mischievous) {   // slips behind the edge of the screen, and peeks
-    if (idle.x < PEEK_X) idle.x += PEEK_X - idle.x < 3 ? PEEK_X - idle.x : 3;
-    idle.goal = idle.x;
-  } else if (shown == Room::Playroom) idle.x = idle.goal = game.petX();
+  if (shown == Room::Playroom) idle.x = idle.goal = game.petX();
   else if (!living) idle.walkTo(spot, now);
   else if (idle.rushing) idle.walk(now);   // finish coming in, whatever the mood
 
@@ -397,7 +396,7 @@ void drawPet(Room shown, int floor) {
   if (stretching && card <= STRETCH_CARD) return drawStretch(floor);
   if (performing()) return drawTrick(floor);
   if (world.capsLock && cheerful()) {   // so much shouting
-    ears.load(poseOf(EARS), canvas, useCard);
+    ears.load(poseOf(EARS), canvas, cardNow());
     canvas.draw(ears.frame(now % 1600 >= 800), idle.x, floor);
     return;
   }
@@ -449,13 +448,7 @@ void drawPet(Room shown, int floor) {
       break;
     }
     case Mood::Mischievous:
-      if (play.tugging()) {   // heaves at the cursor
-        int heave = now / 110 % 2;
-        stand(idle.x + heave, floor, 0);
-        canvas.draw(prop_cursor, idle.x + 15 + 2 * heave, floor + 22 - heave);
-        break;
-      }
-      if (living && !play.hiding()) {   // comes back out
+      if (living) {   // comes out where it can be seen
         if (idle.x > 12) idle.goal = 8;
         idle.walk(now);
       }
@@ -582,8 +575,17 @@ void installPoses() {   // of this animal only, as the card is slow
 }  // namespace
 
 void changeLooks() {
-  if (useCard) installPoses();
+  if (cardNow()) installPoses();
+  else unwritten = useCard;
   changedAt = board::now() | 1;
+}
+
+void saveMemory(bool on) {
+  saving = on;
+  if (on)
+    for (Animation* a : {&body, &backdrop, &deskFront, &tricks, &held, &ears}) a->unload();
+  else if (unwritten && useCard) installPoses();
+  if (!on) unwritten = false;
 }
 
 void drawPortrait(Animal a, int x, int y) {
@@ -750,7 +752,6 @@ void drawScene(bool everything) {
   if (now - roomSince < 2500 && roomSince)   // which room this is
     for (int i = 0; i < ROOMS; i++) canvas.cell(22 + i * 4, 79, canvas.colour(i == (int)shown ? 0xFFFF : 0x4208));
   drawConfetti();
-  if (play.upsideDown() && !card) canvas.turnOver();
   canvas.show(board::screen(), everything, card ? CARD_ROWS : Canvas::H);
 }
 

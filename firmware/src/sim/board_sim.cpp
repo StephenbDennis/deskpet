@@ -69,6 +69,7 @@ void readInput() {
     if (sscanf(line.c_str(), "!tap %d %d", &x, &y) == 2) steps.push_back({sim::Step::Tap, x, y, 0, ""});
     else if (sscanf(line.c_str(), "!drag %d %d %d %d", &x, &y, &x2, &y2) == 4) steps.push_back({sim::Step::Drag, x, y, 500, "", x2, y2});
     else if (sscanf(line.c_str(), "!skip %d", &x) == 1) steps.push_back({sim::Step::Skip, 0, 0, x * 1000, ""});
+    else if (sscanf(line.c_str(), "!computer %d", &x) == 1) steps.push_back({sim::Step::Computer, x, 0, 0, ""});
     else if (sscanf(line.c_str(), "!shot %39s", name) == 1) steps.push_back({sim::Step::Shot, 0, 0, 0, name});
     else if (sscanf(line.c_str(), "!wifi %d %n", &x, &y) == 1) steps.push_back({sim::Step::Wifi, x, 0, 0, "HTTP/1.1 200 OK\r\nDate: Tue, 11 May 2027 13:20:00 GMT\r\n\r\n" + line.substr(y)});
     else arriving.push_back(line);
@@ -267,6 +268,7 @@ bool mouse(int8_t dx, int8_t dy, int8_t wheel, bool left, bool right) {
   if (!sendable()) return false;
   computer.x += dx, computer.y += dy, computer.wheel += wheel;
   if (dx || dy) computer.moves++;
+  if (serving && (dx || dy)) printf("!mouse %d %d\n", dx, dy), fflush(stdout);   // for the browser's own cursor
   if (left != computer.left) log("pc: left button %s", left ? "down" : "up");
   if (right != computer.right) log("pc: right button %s", right ? "down" : "up");
   computer.left = left, computer.right = right;
@@ -294,9 +296,11 @@ void dropComputer() {
 Link link() { return linkNow; }
 std::string linkReport() { return linkNow.computer ? "paired+keys" : "nobody"; }
 
-bool receive(std::string& message) {
+bool receive(std::string& message, bool& fromComputer) {   // with an @ in front, it is from somewhere else
   if (arriving.empty()) return false;
   message = arriving.front();
+  fromComputer = linkNow.computer && message[0] != '@';
+  if (message[0] == '@') message.erase(0, 1);
   arriving.erase(arriving.begin());
   return true;
 }
@@ -318,6 +322,7 @@ bool cardReady() { return body.sdCard && !body.card.empty(); }
 bool retryCard() { return cardReady(); }
 
 bool readFile(const char* path, std::vector<uint8_t>& data) {
+  if (wifiOn) log("the card was used while Wi-Fi was on");
   if (!cardReady()) return false;
   std::ifstream f(body.card + path, std::ios::binary);
   if (!f) return false;
@@ -326,6 +331,7 @@ bool readFile(const char* path, std::vector<uint8_t>& data) {
 }
 
 bool writeFile(const char* path, const std::vector<uint8_t>& data) {
+  if (wifiOn) log("the card was used while Wi-Fi was on");
   std::string full = body.card + path;
   std::filesystem::create_directories(std::filesystem::path(full).parent_path());
   std::ofstream f(full, std::ios::binary);

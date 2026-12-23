@@ -248,9 +248,6 @@ def prop(kind):
             g.px(13, 9, gold_lt)
         else:       # a steaming cup
             g.rows(7, 3, ["__s_s_____", "___s_s____", "__________", "bbbbbbbb__", "bbbbbbbbb_", "bbbbbbbb_b", "bbbbbbbbb_", "_bbbbbb___"], {"b": rgb("5a8fd6"), "s": rgb("b9c6d6")})
-    elif kind == "cursor":   # the arrow of a computer mouse
-        g = Grid(10, 14)
-        g.rows(1, 1, ["w_______", "ww______", "www_____", "wwww____", "wwwww___", "wwwwww__", "wwwwwww_", "wwwww___", "ww_ww___", "w___ww__", "____ww__", "_____w__"], {"w": rgb("ffffff")})
     g.outline(INK)
     return g
 

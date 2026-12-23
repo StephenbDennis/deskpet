@@ -375,7 +375,7 @@ function show() {
   $("status").textContent = !on ? "Not connected" : pet.hiding ? say("% is hiding. Look in every room, and on this page.") : say(MOODS[pet.mood] ?? "Connected");
   showAnimal();
   pose($("portrait"), on && MOODS[pet.mood] ? pet.mood : on ? "content" : "asleep");
-  $("portrait").classList.toggle("gone", on && Boolean(pet.hiding));
+  $("portrait").classList.toggle("gone", on && Boolean(pet.hiding || pet.hop === 1 || pet.tagging));   // it is only ever in one place
   if (!on) return hidePeeker(), stopTag(), showLostHop();
 
   $("reminders").replaceChildren(...pet.reminders.map(showReminder));

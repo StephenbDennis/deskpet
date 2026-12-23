@@ -1,6 +1,7 @@
 #include "web.h"
 
 #include <ArduinoJson.h>
+#include <math.h>
 
 #include "../board.h"
 #include "doodles.h"
@@ -25,7 +26,12 @@ void setTime(int64_t t) {
   if (gap > 60 || gap < -60) board::log("clock set by the web page");
 }
 
-void handlePage(JsonDocument& doc) {
+void handlePage(JsonDocument& doc, bool fromComputer) {
+  if (!doc["pull"].isNull()) {       // many times a second, so without an answer
+    if (doc["pull"].is<JsonArray>() && fromComputer) pullCursor(doc["pull"][0] | NAN, doc["pull"][1] | NAN);
+    else releaseCursor();
+    return;
+  }
   if (doc["time"].is<int64_t>()) setTime(doc["time"]);
   if (JsonObject wanted = doc["set"]) {
     const Settings before = settings;
@@ -75,12 +81,15 @@ void handlePage(JsonDocument& doc) {
   }
   if (doc["hopping"] | false) hopOn(board::now());
   if (doc["pat"] | false) patOnComputer(board::now());
-  if (doc["tag"] | false) {         // cursor tag has begun on the page
-    if (cheerful() && !elsewhere()) mood.invite(board::now());
+  if (doc["tag"].is<bool>()) {      // cursor tag begins on the page, or is given up
+    if (doc["tag"]) joinTag(board::now());
+    else leaveTag("given up");
   }
+  if (doc["tagging"] | false) stayInTag(board::now());
   if (doc["tagged"].is<int>()) {    // and is over, after this many seconds
     int lasted = within(doc["tagged"], 0, 3600);
     board::log("cursor tag, %d seconds", lasted);
+    leaveTag("caught");
     if (lasted > board::loadNumber("tag", 0)) board::saveNumber("tag", lasted);
     if (cheerful()) mood.praise(board::now());
     kind(1);
@@ -147,6 +156,7 @@ void tellState() {
   tellWeather(pet);
   pet["hiding"] = hidesOnPage() ? 2 : hiding() ? 1 : 0;
   pet["hop"] = hopState();
+  pet["tagging"] = inField();
   pet["tag"] = board::loadNumber("tag", 0);   // the longest anyone has kept away
   JsonObject grown = pet["growth"].to<JsonObject>();
   grown["days"] = growth.days();
@@ -176,11 +186,11 @@ void tellState() {
   board::send(text);
 }
 
-bool handleJson(const std::string& text) {
+bool handleJson(const std::string& text, bool fromComputer) {
   if (text.empty() || text[0] != '{') return false;
   JsonDocument doc;
   if (deserializeJson(doc, text)) refuse("That didn't arrive in one piece. Try again.");
-  else handlePage(doc);
+  else handlePage(doc, fromComputer);
   return true;
 }
 

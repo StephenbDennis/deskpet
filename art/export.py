@@ -69,7 +69,7 @@ for i in range(len(NOTES)):
 PICTURES.update(prop_cookie=cookie(), jar_empty=jar(False), jar_full=jar(True))
 CORNERS = {}
 # Added after the sheets, so that the older art stays as it was
-LATER = {f"prop_{kind}": prop(kind) for kind in ("breaksign", "bedsign", "cursor", "wreath", "sunhat", "acorn", "bobble", "partyhat", "cake", "cakeout", "newspaper")}
+LATER = {f"prop_{kind}": prop(kind) for kind in ("breaksign", "bedsign", "wreath", "sunhat", "acorn", "bobble", "partyhat", "cake", "cakeout", "newspaper")}
 LATER["prop_bunting"] = bunting()
 LATER["prop_box"] = hiding_box()
 LATER["prop_letter"] = prop("letter")

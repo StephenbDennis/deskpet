@@ -28,7 +28,6 @@
 #include "../pet/growth.h"
 #include "../pet/hiding.h"
 #include "../pet/pet.h"
-#include "../pet/playtime.h"
 #include "../pet/reminders.h"
 #include "../pet/scene.h"
 #include "../pet/signs.h"
@@ -1310,147 +1309,6 @@ void bedtimeSign() {
   expect(sim::count("sign: bedtime") == 1 && sim::logged("good night") && sim::moods().back() == "asleep" && !sim::logged("sound:"), "past bedtime it holds up a moon, once, and a tap sends it to bed");
 }
 
-// ---------------------------------------------------------------- play time
-
-void playTimes() {
-  int tugs = 0, moved = 0;
-  uint32_t longest = 0, furthest = 0;
-  bool returns = true, sometimesTurned = false, sometimesHidden = false;
-  for (uint32_t seed = 1; seed < 60; seed++) {
-    PlayTime p;
-    uint32_t random = seed * 2654435761u, began = 0, now = 4294900000u;   // the clock wraps round on the way
-    p.start(now);
-    float x = 0, y = 0;
-    bool was = false;
-    for (; p.on(); now += 10) {
-      random = random * 1664525 + 1013904223;
-      p.step(now, true, random >> 2);
-      sometimesTurned |= p.upsideDown();
-      sometimesHidden |= p.hiding();
-      if (p.tugging() && !was) tugs++, began = now, x = y = 0;
-      if (!p.tugging() && was) {
-        longest = std::max(longest, now - began);
-        returns &= fabsf(x) < 12 && fabsf(y) < 12;
-      }
-      was = p.tugging();
-      float dx, dy;
-      p.pull(now, dx, dy);
-      if (dx || dy) moved++;
-      x += dx, y += dy;
-      furthest = std::max(furthest, (uint32_t)hypotf(x, y));
-    }
-    returns &= now - 4294900000u <= PlayTime::LASTS + 10;
-  }
-  printf("  %.1f tugs in each play time, up to %.1f seconds and %u steps\n", tugs / 59.0, longest / 1000.0, (unsigned)furthest);
-  expect(longest <= 3000 && longest > 1500 && moved, "no tug lasts more than 3 seconds");
-  expect(returns && furthest < 300, "each puts the cursor back about where it was, and play ends after 10 minutes");
-  expect(sometimesTurned && sometimesHidden, "the pet hides, or turns the screen upside down");
-  PlayTime p;
-  p.start(0);
-  for (uint32_t t = 0; t < 300000; t += 10) p.step(t, false, t);
-  expect(!p.tugging() && !p.loose(), "and nothing is tugged while something else is going on");
-}
-
-const Step PLAY_TAB = tap(220, 18), START_PLAY = tap(120, 228), ON_PET = tap(70, 200);
-std::vector<Step> playing(std::vector<Step> then) {
-  std::vector<Step> steps = {light(0), command("time 14:20"), computer(true), pause(9000), command("room 4"), pause(2500), tap(200, 200), PLAY_TAB, pause(300), START_PLAY, pause(300)};
-  steps.insert(steps.end(), then.begin(), then.end());
-  return steps;
-}
-
-void playTugs() {
-  live(playing({pause(1000), shot("c0-play-time"), pause(2800), shot("c1-tug-1"), pause(300), shot("c1-tug-2"), pause(300), shot("c1-tug-3"), pause(606000)}));   // at full speed, unlike a skip
-  expect(felt("mischievous") && sim::count("tug") >= 10 && sim::pc().moves > 2000, "in play time, the pet tugs the cursor");
-  expect(clicks() == 0 && !sim::logged("pc: left") && !sim::pc().wheel, "and never clicks, scrolls or types");
-  printf("  the cursor ends up %d, %d steps away\n", sim::pc().x, sim::pc().y);
-  expect(abs(sim::pc().x) < 10 && abs(sim::pc().y) < 10, "the cursor ends up where it was");
-  live(playing({pause(3000)}));
-  expect(sim::ledLight() >= 76 && sim::mostBlue() >= 45, "and the LED is purple even between tugs");
-}
-
-void playEnds() {
-  live(playing({skip(10.1), pause(500), command("status"), skip(60)}));
-  expect(sim::count("play time over") == 1 && sim::count("tug") >= 8 && sim::count("tug") < 40, "it is over after 10 minutes");
-  std::string after = sim::since("status: up 10 min");
-  expect(!after.empty() && sim::moods().back() != "mischievous" && after.find("tug") == std::string::npos && after.find("pc:") == std::string::npos, "and nothing moves for the hour after");
-}
-
-void playCaught() {
-  live(playing({pause(5400), ON_PET, pause(600), shot("c2-caught"), pause(300)}));
-  expect(sim::logged("gotcha, 1") && felt("happy") && !sim::logged("play time over"), "tapping the pet in time catches it, and play goes on");
-}
-
-void playHides() {   // different waits lead to different tricks
-  apart([] {
-    live(playing({pause(8600), shot("c3-after-a-tug"), pause(4000), shot("c3-escaped")}));
-    expect(sim::count("hides") + sim::count("upside down") == 1, "after a tug, the pet hides or turns the screen over");
-  });
-  for (int i = 0; i < 6; i++)
-    apart([i] {
-      std::string name = "c4-after-a-tug-" + std::to_string(i);
-      live(playing({pause(400 + i * 170), command("status"), skip(0.3 + i * 0.37), pause(300), shot(name.c_str())}));
-    });
-}
-
-void playStops() {
-  apart([] {
-    live(playing({pause(2000), ON_PET, pause(20000)}));
-    expect(sim::logged("play time over") && !sim::pc().moves, "a tap when nothing is going on ends play time");
-  });
-  apart([] {
-    live(playing({pause(5400), BOOT_PRESS, skip(3)}));
-    int moves = sim::pc().moves;
-    expect(sim::logged("play time over") && sim::logged("control stopped") && sim::count("tug") == 1 && moves < 120 && sim::ledLight() == 0, "BOOT ends it at once, even during a tug");
-  });
-  apart([] {
-    live(playing({pause(1000), OPEN_SETTINGS, pause(300), BOOT_PRESS, skip(3)}));
-    expect(sim::logged("play time over") && !sim::pc().moves, "and even while a page covers pet");
-  });
-  apart([] {
-    live(playing({pause(5400), computer(false), pause(500), computer(true), skip(2)}));
-    expect(sim::logged("play time over") && sim::count("tug") == 1, "so does losing the computer");
-  });
-  apart([] {
-    live(playing({pause(1000), command("focus 25"), skip(3)}));
-    expect(sim::logged("play time over") && !sim::pc().moves, "and a focus session");
-  });
-  apart([] {
-    live(playing({pause(1000), tap(200, 200), PLAY_TAB, START_PLAY, skip(3)}));
-    expect(sim::logged("play time over") && !sim::pc().moves, "and the button that started it");
-  });
-}
-
-void playWaits() {
-  apart([] {
-    live(playing({pause(1000), command("mood unwell"), pause(20000)}));
-    expect(!sim::pc().moves, "no tugs while the pet has something else on its mind");
-  });
-  apart([] {
-    live({light(0), clockAt(TUESDAY), computer(true), pause(9000), remind(TUESDAY + 16, "Tea"), command("room 4"), pause(2500), tap(200, 200), PLAY_TAB, pause(300), START_PLAY, pause(300), skip(5)});
-    expect(sim::logged("play time") && sim::logged("reminder: Tea") && !sim::pc().moves, "or while a reminder is waiting");
-  });
-}
-
-void playRefused() {
-  apart([] {
-    live({light(0), command("time 14:20"), command("room 4"), pause(2500), tap(200, 200), PLAY_TAB, pause(300), START_PLAY, skip(2)});
-    expect(!sim::logged("play time"), "it can't start without a computer");
-  });
-  apart([] {
-    live({light(100), command("time 23:30"), computer(true), pause(3000), command("room 4"), pause(2500), tap(200, 200), PLAY_TAB, pause(300), shot("c5-asleep"), START_PLAY, skip(2)});
-    expect(!sim::logged("play time") && !sim::pc().moves, "or while the pet sleeps");
-  });
-  apart([] {
-    live(playing({pause(200)}));
-    expect(sim::logged("play time"), "only with the button");
-  });
-}
-
-void playIntoNight() {
-  live({light(0), command("time 22:25"), computer(true), pause(9000), command("room 4"), pause(2500), tap(200, 200), PLAY_TAB, pause(300), START_PLAY, skip(4), skip(3), pause(300)});
-  expect(sim::logged("play time over") && sim::moods().back() == "asleep", "bedtime ends it");
-}
-
 // ---------------------------------------------------------------- the computer
 
 const Step COMPUTER = tap(200, 200), RADIO = tap(40, 50), PANEL = tap(200, 50), RIGHT_CLICK = tap(60, 294), CLOSE = tap(180, 294);
@@ -1954,6 +1812,28 @@ void weatherChecks() {
     expect(sim::savedText("wifi").empty() && sim::savedText("place").empty() && sim::everToldAbout("8 to 63 letters") && sim::everToldAbout("1 to 32 letters") && sim::everToldAbout("place didn't arrive"), "impossible settings are refused");
   });
   apart([] {
+    const std::string card = std::string(OUT) + "/card-weather";
+    std::filesystem::remove_all(card);
+    std::filesystem::create_directories(card);
+    kindOfPet = 0;
+    // Two rooms and a change of animal, within the four seconds of a check
+    live({light(0), clockAt(2027, 5, 11, 14, 20), pause(1000), wifi(FINE, forecastText(63, 3)), SET_UP, command("room 1"), command("animal fox"), command("room 0"), shot("j6-fox-on-wifi")}, card);
+    const std::string during = sim::since("wifi on");
+    expect(during.find("animal: fox") != std::string::npos && during.find("weather: ") == std::string::npos && !std::filesystem::exists(card + "/fox"), "a check needs memory, so another animal's drawings wait");
+    live({light(0), pause(1000)}, card);   // and after a power cut in the middle of it
+    expect(std::filesystem::exists(card + "/fox") && !sim::logged("card trouble"), "a power cut at that moment does no harm");
+    std::filesystem::remove_all(card + "/fox");
+    live({light(0), clockAt(2027, 5, 11, 14, 20), wifi(FINE, forecastText(63, 3)), pause(1000), command("animal dragon"), pause(500), command("{\"weather\":{\"now\":true}}"), command("room 1"), command("trick 2"), command("animal fox"), pause(9000), command("room 0"), pause(500)}, card);
+    expect(sim::logged("weather: Rain") && std::filesystem::exists(card + "/fox") && !sim::logged("card trouble") && !sim::logged("the card was used while Wi-Fi was on"), "the card isn't touched during a check, and its pictures are back afterwards");
+  });
+  apart([] {
+    board::saveNumber("card", 1);
+    live({cardIn(false), light(0), clockAt(2027, 5, 11, 14, 20), wifi(FINE, forecastText(63, 3)), SET_UP, pause(8000)});
+    const bool waited = !sim::logged("wifi on");
+    live({light(0), clockAt(2027, 5, 11, 14, 20), wifi(FINE, forecastText(63, 3)), pause(500), command("{\"weather\":{\"now\":true}}"), pause(8000)}, std::string(OUT) + "/card-weather");
+    expect(waited && sim::logged("weather: Rain"), "it doesn't look while its card is in trouble, but it does after that");
+  });
+  apart([] {
     live({light(0), clockAt(2027, 5, 11, 14, 20), wifi(FINE, forecastText(63, 3)), pause(500), OPEN_SETTINGS, pause(500), SET_UP, pause(3000)});
     expect(!sim::logged("wifi on"), "it doesn't look while something else is on the screen");
   });
@@ -2033,15 +1913,95 @@ void hopToComputer() {
   });
 }
 
+// The page asks for a pull about ten times a second, and here three times, which is just enough.
+Step pull(int x, int y = 0) { return command("{\"pull\":[" + std::to_string(x) + "," + std::to_string(y) + "]}"); }
+const Step TAG = command("{\"tag\":true}"), NO_PULL = command("{\"pull\":false}");
+
+std::vector<Step> visiting(std::vector<Step> then, bool connected = true) {
+  std::vector<Step> steps = {light(0), command("time 14:20"), computer(connected), pause(3000), HOP, pause(1000)};
+  steps.insert(steps.end(), then.begin(), then.end());
+  return steps;
+}
+
+void cursorInWindow() {
+  apart([] {
+    live(visiting({pull(90, -20), pull(60, -13), pull(30, -6), command("status"), NO_PULL, pause(2000)}));
+    const int x = sim::pc().x, y = sim::pc().y;
+    printf("  pulled %d, %d in %d moves\n", x, y, sim::pc().moves);
+    expect(sim::count("pulls the cursor") == 1 && sim::count("lets go of the cursor") == 1 && felt("mischievous") && sim::pc().moves > 20, "on a visit, it pulls the cursor when the window asks");
+    expect(x > 60 && x <= 90 && y < -10 && y >= -20, "never past the spot it was told about");
+    expect(clicks() == 0 && !sim::logged("button") && !sim::logged("pc: key") && !sim::pc().wheel, "without a click, a scroll or a key");
+  });
+  apart([] {
+    live(visiting({pull(100), pause(3000)}));
+    expect(sim::logged("lets go of the cursor") && sim::pc().x <= 50 && sim::pc().x > 20, "when the window falls silent, it lets go at once");
+  });
+  apart([] {
+    std::vector<Step> steps;
+    for (int i = 0; i < 27; i++) steps.push_back(pull(i % 2 ? 100 : -100));
+    live(visiting(steps));   // eight seconds
+    expect(sim::count("pulls the cursor") == 1 && sim::since("lets go of the cursor").find("pulls the cursor") == std::string::npos, "it pulls for 3 seconds at most, and then takes a break, whatever the window says");
+  });
+  apart([] {
+    live({light(0), command("time 14:20"), computer(true), pause(3000), pull(100), pull(100), pause(500), HOP, pause(1000), command("{\"hop\":false}"), pause(500), pull(100), pull(100), pause(500)});
+    expect(!sim::pc().moves, "at home it never touches the cursor");
+  });
+  apart([] {
+    live(visiting({command("@{\"pull\":[100,0]}"), command("@{\"pull\":[100,0]}"), command("{\"pull\":[5000,0]}"), command("{\"pull\":[]}"), command("{\"pull\":[\"a\",null]}"), command("{\"pull\":true}"), command("{\"pull\":100}"), pause(500)}));
+    expect(!sim::pc().moves && !sim::logged("pulls the cursor"), "nor for a page on another computer, or for nonsense");
+  });
+  apart([] {
+    live(visiting({pull(100), pull(100), pause(500)}, false));
+    expect(!sim::logged("pulls the cursor"), "nor without a computer");
+  });
+  apart([] {
+    live(visiting({pull(100), BOOT_PRESS, command("status"), pull(100), pull(100), skip(5), HOPPING, pull(100), pull(100), pause(500)}));
+    expect(sim::count("pulls the cursor") == 1 && sim::logged("control stopped") && sim::pc().x <= 50 && sim::ledLight() == 0, "BOOT stops it, and keeps it off for an hour");
+  });
+  apart([] {
+    live(visiting({pull(100), command("focus 25"), pull(100), pull(100), pause(500)}));
+    expect(sim::count("pulls the cursor") == 1 && sim::logged("lets go of the cursor") && sim::pc().x <= 50, "a focus session ends it too");
+  });
+  apart([] {
+    live(visiting({pull(100), OPEN_SETTINGS, pull(100), pull(100), pause(300)}));
+    expect(sim::logged("settings opened") && sim::pc().x <= 50 && sim::logged("lets go of the cursor"), "and so does touching the pet's own screen");
+  });
+  apart([] {
+    live(visiting({pull(100), computer(false), pull(100), computer(true), pull(100), pause(500)}));
+    expect(sim::count("pulls the cursor") == 1 && sim::pc().x <= 50, "and losing the computer");
+  });
+  apart([] {
+    live(visiting({pull(90), pull(60), pause(10)}));
+    expect(sim::ledLight() >= 76 && sim::mostBlue() >= 45, "the LED is purple while it pulls");
+  });
+}
+
 void cursorTag() {
   apart([] {
-    live({light(0), command("time 14:20"), command("{\"tag\":true}"), pause(3000), command("{\"tagged\":14}"), pause(3000), command("{\"tagged\":9}"), pause(300)});
+    live({light(0), command("time 14:20"), pause(1000), TAG, pause(1000), shot("k9-in-the-field"), pause(3000), command("{\"tagged\":14}"), pause(1000), shot("k9-home-again"), pause(2000), command("{\"tagged\":9}"), pause(300)});
+    expect(sim::count("hops into the field") == 1 && sim::everToldAbout("\"tagging\":true") && sim::since("cursor tag, 14").find("back in its room") != std::string::npos, "for cursor tag it leaves its own screen, and comes back when it is over");
     expect(felt("playful") && felt("happy") && sim::saved("tag", 0) == 14 && told("\"tag\":14"), "cursor tag on the page is fun for the pet too, and it remembers the best time");
     expect(!sim::logged("sound:") && !sim::pc().moves, "without a sound, or touching the real cursor");
   });
   apart([] {
     live({light(100), command("time 23:30"), pause(3000), command("{\"tag\":true}"), pause(500), command("{\"tagged\":3}"), pause(500)});
-    expect(sim::moods().back() == "asleep" && !felt("playful") && !felt("happy"), "it doesn't wake a sleeping pet");
+    expect(sim::moods().back() == "asleep" && !felt("playful") && !felt("happy") && !sim::logged("hops into"), "it doesn't wake a sleeping pet");
+  });
+  apart([] {
+    live(visiting({TAG, pause(500), command("{\"hello\":1}"), pull(100), pull(100), pause(500), command("{\"tag\":false}"), pause(500)}));
+    expect(sim::count("hops to the computer") == 2 && sim::count("hops into the field") == 1 && !sim::logged("back in its room") && sim::everToldAbout("\"hop\":2,\"tagging\":true") && !sim::pc().moves, "from the small window it goes straight into the field and back, and is never in both");
+  });
+  apart([] {
+    live({light(0), command("time 14:20"), pause(1000), TAG, pause(20000), command("{\"tagging\":true}"), pause(20000), command("status"), pause(10000)});
+    expect(sim::since("status: ").find("the page is gone") != std::string::npos && sim::logged("back in its room") && sim::count("out of cursor tag") == 1, "when the page falls silent in the middle of a game, it comes home");
+  });
+  apart([] {
+    live({light(0), command("time 14:20"), pause(1000), TAG, pause(1000), tap(120, 260), pause(1000), command("{\"tagging\":true}"), pause(500)});
+    expect(sim::logged("out of cursor tag: called") && sim::logged("back in its room") && sim::count("hops into the field") == 1, "a tap on the sign calls it home, and a late word from the page doesn't undo that");
+  });
+  apart([] {
+    live({light(0), clockAt(TUESDAY), pause(1000), remind(TUESDAY + 8, "Tea"), TAG, pause(12000)});
+    expect(sim::logged("reminder: Tea") && sim::since("reminder: Tea").find("back in its room") != std::string::npos && !told("\"tagging\":true"), "and so does a reminder");
   });
 }
 
@@ -2325,7 +2285,7 @@ const struct {
     {"Interrupted", interruptedCarry}, {"Dizzy", dizzy}, {"Not dizzy", notDizzy}, {"Not dizzy asleep", dizzyAsleep}, {"First times", firstTimes},
     {"Set on the pet", setOnPet}, {"Rings", ringsOnPet}, {"Removed on the pet", removedOnPet}, {"Changed mind", changedMind},
     {"Many reminders", manyReminders}, {"No date", clockWithoutDate}, {"Clock on the desk", clockOnDesk},
-    {"Every sound", everySound}, {"Smooth", quietSoundsAreSmooth}, {"Rests low", restsLow}, {"Talks", talks}, {"Grumbles", grumbles}, {"Coos", coos}, {"Times kept", timesKept}, {"Never unasked", neverUnasked}, {"Who is connected", whoIsConnected}, {"Page on the same link", pageOnSameLink}, {"Naming", naming}, {"Which animal", whichAnimal}, {"Calendar", calendar}, {"Seasons", seasons}, {"Dressing", dressing}, {"Birthday", birthdayParty}, {"Morning paper", morningPaper}, {"Hiding places", hidingPlaces}, {"Hide and seek", hideAndSeek}, {"Cursor tag", cursorTag}, {"Doodle format", doodleFormat}, {"Hop to the computer", hopToComputer}, {"Weather format", weatherFormat}, {"Weather in the window", windowWeather}, {"Weather checks", weatherChecks}, {"Weather in the paper", weatherPaper}, {"Letters", lettersCome}, {"Doodle light", doodleLight}, {"Doodle pad", doodlePad}, {"Workshop", workshop}, {"Touchpad moves", touchpadMoves}, {"Touchpad clicks", touchpadClicks},
+    {"Every sound", everySound}, {"Smooth", quietSoundsAreSmooth}, {"Rests low", restsLow}, {"Talks", talks}, {"Grumbles", grumbles}, {"Coos", coos}, {"Times kept", timesKept}, {"Never unasked", neverUnasked}, {"Who is connected", whoIsConnected}, {"Page on the same link", pageOnSameLink}, {"Naming", naming}, {"Which animal", whichAnimal}, {"Calendar", calendar}, {"Seasons", seasons}, {"Dressing", dressing}, {"Birthday", birthdayParty}, {"Morning paper", morningPaper}, {"Hiding places", hidingPlaces}, {"Hide and seek", hideAndSeek}, {"Cursor tag", cursorTag}, {"Doodle format", doodleFormat}, {"Hop to the computer", hopToComputer}, {"Cursor in its window", cursorInWindow}, {"Weather format", weatherFormat}, {"Weather in the window", windowWeather}, {"Weather checks", weatherChecks}, {"Weather in the paper", weatherPaper}, {"Letters", lettersCome}, {"Doodle light", doodleLight}, {"Doodle pad", doodlePad}, {"Workshop", workshop}, {"Touchpad moves", touchpadMoves}, {"Touchpad clicks", touchpadClicks},
     {"Touchpad drags", touchpadDrags}, {"Touchpad scrolls", touchpadScrolls}, {"Right click", rightClicks}, {"BOOT stops", bootStops}, {"Purple", steadyPurple}, {"Purple, LED off", notWithLedOff},
     {"Media keys", mediaKeys}, {"Volume held", volumeHeld}, {"Shortcuts", shortcutKeys}, {"Tabs", tabs}, {"No computer", nobodyConnected}, {"Bad reception", badReception},
     {"No reception", noReception}, {"Never by itself", neverByItself}, {"Touchpad rests", touchpadRests}, {"Touchpad stays", touchpadStays}, {"Reminder over touchpad", reminderOverTouchpad},
@@ -2333,8 +2293,8 @@ const struct {
     {"Quiet without a clock", quietWithoutClock}, {"Volume off", volumeOff}, {"Hushed", hushButton}, {"Timer sound", timerSound},
     {"Focus", focusRuns}, {"Focus, then a break", focusBreak}, {"Focus holds back", focusHoldsBack}, {"Focus ends early", focusEndsEarly}, {"Focus undisturbed", focusUndisturbed},
     {"Focus at night", focusAtNight}, {"Focus ignored", focusIgnored}, {"Focus and timer", focusAndTimer}, {"When signs come", signTimes}, {"Signs off", signsOff}, {"Signs, no computer", signsAlone}, {"Break sign", breakSign},
-    {"Stretch", stretches}, {"Bedtime sign", bedtimeSign}, {"How play goes", playTimes}, {"Play tugs", playTugs}, {"Play ends", playEnds}, {"Play, caught", playCaught}, {"Play, hiding", playHides},
-    {"Play stops", playStops}, {"Play waits", playWaits}, {"Play refused", playRefused}, {"Play into the night", playIntoNight},
+    {"Stretch", stretches}, {"Bedtime sign", bedtimeSign},
+   
     {"Knocks", knocks}, {"No knock", noKnock}, {"No knock at night", noKnockAtNight},
     {"Welcome back", welcomeBack}, {"Welcome back at night", welcomeAtNight}, {"Proud", proudDay}, {"Light", glow},
 };

@@ -25,7 +25,7 @@ void markTask(int id, bool done);
 uint8_t pageLight();
 
 // The pet's remote control for the computer
-enum class Tab : uint8_t { Touchpad, Media, Shortcuts, Play };
+enum class Tab : uint8_t { Touchpad, Media, Shortcuts };
 void showControls(Tab tab);
 
 }  // namespace pet

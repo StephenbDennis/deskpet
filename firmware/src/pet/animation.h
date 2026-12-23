@@ -18,6 +18,7 @@ class Animation {
   void load(const Sheet& builtIn, Canvas& canvas, bool useCard);
   const Picture& frame(int i) const { return frames_.empty() ? builtIn_->frames[i] : frames_[i]; }
   bool fromCard() const { return !frames_.empty(); }
+  void unload();   // gives its memory back, until the next load
 
  private:
   const Sheet* builtIn_ = nullptr;

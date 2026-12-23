@@ -17,7 +17,6 @@ bool focusing() { return focus.set() && !focus.rang(world.now); }
 
 void startFocus(int minutes) {
   world.now = board::now();
-  stopPlay();
   stopStretch();
   sign = Sign::None;
   focusMinutes = minutes;
@@ -67,7 +66,7 @@ void followSigns(uint32_t now) {
   if (stretching && now - stretchedSince >= STRETCH_LASTS) nextStretch(now);
   Mood m = mood.mood();
   bool calm = m == Mood::Content || m == Mood::Daydreaming || m == Mood::Wistful || m == Mood::Sleepy || m == Mood::Asleep;
-  bool free = settings.signs && calm && !silenced && !card && !asking() && !stretching && !play.on() && !world.dawn && !finger.down && !performing();
+  bool free = settings.signs && calm && !silenced && !card && !asking() && !stretching && !world.dawn && !finger.down && !performing();
   Sign wanted = signs.follow(now, control.ready(), isQuiet(world), free);
   if (wanted == Sign::None) return;
   sign = wanted;
@@ -96,52 +95,5 @@ void nextStretch(uint32_t now) {
 }
 
 void stopStretch() { stretching = 0; }
-
-// ---------------------------------------------------------------- play time
-
-PlayTime play;
-
-bool canPlay() { return control.ready() && !isAsleep() && !focusing(); }
-
-void startPlay() {
-  if (!canPlay()) return;
-  world.now = board::now();
-  stopStretch();
-  sign = Sign::None;
-  play.start(world.now);
-  mood.setMischief(true);
-  mood.calm(world.now);
-  board::log("play time");
-}
-
-void stopPlay() {
-  if (!play.on()) return;
-  play.stop();
-  if (control.active()) control.stop();
-  if (petX() > 20) placePet(20);   // out from behind the edge
-  mood.setMischief(false);
-  board::log("play time over");
-}
-
-void followPlay(uint32_t now) {
-  if (!play.on()) return;
-  bool free = !card && !asking() && !world.dawn && !finger.down && !performing() && mood.mood() == Mood::Mischievous;
-  bool was = play.tugging();
-  if (!canPlay() || play.left(now) == 0) return stopPlay();   // the computer went, or the 10 minutes are over
-  play.step(now, free, randomBelow(1u << 30));
-  if (!play.tugging()) {
-    if (was && play.loose()) board::log(play.hiding() ? "hides" : "upside down");
-    if (control.active()) control.stop();
-    return;
-  }
-  if (!was) {
-    control.begin();
-    board::log("tug");
-  }
-  float dx, dy;
-  play.pull(now, dx, dy);
-  control.move(dx, dy);
-  control.flush();
-}
 
 }  // namespace pet

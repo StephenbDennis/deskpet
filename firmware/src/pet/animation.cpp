@@ -24,11 +24,17 @@ bool parse(const std::vector<uint8_t>& d, FileInfo& f) {
 
 }  // namespace
 
+void Animation::unload() {
+  builtIn_ = nullptr;
+  frames_.clear();
+  std::vector<uint8_t>().swap(cells_);   // clearing alone would keep the memory
+}
+
 void Animation::load(const Sheet& builtIn, Canvas& canvas, bool useCard) {
   if (builtIn_ == &builtIn && askedCard_ == useCard) return;
+  unload();   // first, so that there is never room needed for two
   builtIn_ = &builtIn;
   askedCard_ = useCard;
-  frames_.clear();
   if (!useCard) return;
   std::vector<uint8_t> file;
   if (!board::readFile(builtIn.path, file)) return;
@@ -40,10 +46,10 @@ void Animation::load(const Sheet& builtIn, Canvas& canvas, bool useCard) {
   }
   uint8_t mapped[256] = {};
   for (int i = 0; i < f.colours; i++) mapped[i + 1] = canvas.colour(word(&file[HEADER + 2 * i]));
-  size_t start = HEADER + 2 * f.colours;
-  cells_.assign(file.begin() + start, file.end());
-  for (uint8_t& c : cells_) c = c <= f.colours ? mapped[c] : 0;
-  for (int i = 0; i < f.frames; i++) frames_.push_back({f.w, f.h, &cells_[(size_t)i * f.w * f.h]});
+  const size_t start = HEADER + 2 * f.colours;
+  cells_.swap(file);
+  for (size_t i = start; i < cells_.size(); i++) cells_[i] = cells_[i] <= f.colours ? mapped[cells_[i]] : 0;
+  for (int i = 0; i < f.frames; i++) frames_.push_back({f.w, f.h, &cells_[start + (size_t)i * f.w * f.h]});
 }
 
 bool installSheet(const Sheet& sheet, const uint16_t* palette, int colours, uint16_t version) {
