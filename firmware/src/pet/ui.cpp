@@ -46,6 +46,27 @@ void twoButtons(const char* left, const char* right) {
   button(124, BUTTONS, 108, 36, right);
 }
 
+void drawCard(const std::string& text, const char* above, const char* left, const char* right) {
+  g().fillRect(0, CARD_TOP, 240, 320 - CARD_TOP, PAPER);
+  g().fillRect(0, CARD_TOP, 240, 4, INK);
+  g().setFont(&fonts::DejaVu12);
+  g().setTextDatum(textdatum_t::top_center);
+  g().setTextColor(SOFT);
+  g().drawString(above, 120, CARD_TOP + 9);
+  std::string lines[3];
+  g().setFont(&fonts::DejaVu18);
+  int height = 22, count = wrap(text, 220, lines, 2);
+  if (count > 2) {
+    g().setFont(&fonts::DejaVu12);
+    height = 16;
+    count = wrap(text, 224, lines, 3);
+    if (count > 3) count = 3;
+  }
+  g().setTextColor(INK);
+  for (int i = 0; i < count; i++) g().drawString(lines[i].c_str(), 120, CARD_TOP + 28 + (48 - count * height) / 2 + i * height);
+  twoButtons(left, right);
+}
+
 std::string named(const char* rest, const char* otherwise) {
   std::string text = petName() + rest;
   g().setFont(&fonts::DejaVu12);

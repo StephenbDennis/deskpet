@@ -2,6 +2,7 @@
 
 #include "../board.h"
 #include "../deskpet_art.h"
+#include "dreams.h"
 #include "helper.h"
 #include "sounds.h"
 
@@ -99,6 +100,7 @@ void findPet(uint32_t now) {
   board::log("found after %u seconds", (unsigned)((now - since) / 1000));
   say(Sound::Giggle);
   comeOut("found");
+  remember(Dream::Box);
   mood.praise(now);
   kind(1);
   treated(Nature::Cheeky, 1);

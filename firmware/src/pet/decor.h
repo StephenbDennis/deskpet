@@ -15,6 +15,7 @@ void followParty(uint32_t now);             // the first touch of the day starts
 void tapCake(uint32_t now);                 // blows the candle out, or lights it again
 void drawBunting();
 void drawCake();
+void celebrate(uint32_t now);   // with confetti
 void drawConfetti();                        // over everything, for a moment
 constexpr Area CAKE_AREA = {41, 56, 19, 24};
 

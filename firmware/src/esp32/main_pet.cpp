@@ -1,13 +1,12 @@
 #include <Arduino.h>
 
 #include "../board.h"
-#include "../name.h"
 #include "../pet/pet.h"
+#include "../pet/pets.h"
 
 void setup() {
   board::begin();
-  std::string name = cleanName(board::loadText("name"));
-  board::beginLink(name.empty() ? UNNAMED : name);
+  board::beginLink(pet::nameAtStart());
 }
 
 void loop() { runPet(); }

@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "../board.h"
+#include "dreams.h"
 #include "ui.h"
 
 namespace pet {
@@ -132,6 +133,7 @@ void showLetter() {
       board::saveText("picture", onWall);
       board::log("a doodle comes out, %d left", letters());
       mood.praise(board::now());
+      remember(Dream::Letter);
       tellPages = true;
       answerPages();   // the sender may be watching
     }
@@ -199,6 +201,7 @@ void showPad() {
       board::log("doodle sent");
       note("It's on its way to the web page.");
       mood.praise(now);
+      remember(Dream::Letter);
       kind(1);
       board::Point p;
       PageWait().touch(p, 1500);

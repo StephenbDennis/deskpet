@@ -41,6 +41,7 @@ class MoodEngine {
   void stroke(uint32_t now, int travelled);   // while a finger moves, with its distance so far
   void tickle(uint32_t now);                  // while a finger rubs fast; fun at first
   void hold(uint32_t now);                    // a finger resting still
+  bool snack(uint32_t now);                   // makes up a quarrel, or puts off bedtime once an evening; true if it did
 
   // Events
   void praise(uint32_t now);                  // something got done
@@ -67,6 +68,7 @@ class MoodEngine {
  private:
   void feel(Mood m, uint32_t now, uint32_t lasts);   // a reaction, which passes
   void settle(uint32_t now);                         // back to the mood of the hour
+  void forgive(uint32_t now);
   void become(Mood m, uint32_t now);
   bool open() const;                                 // in the mood for good news
   Phase phaseOf(const World& w);
@@ -75,7 +77,9 @@ class MoodEngine {
   Phase phase_ = Phase::Day;
   int clock_ = -1;
   uint32_t since_ = 0, ends_ = 0, lastTouch_ = 0;
-  bool reacting_ = false, tuckedIn_ = false, unwell_ = false, playing_ = false, focusing_ = false, mischief_ = false;
+  uint32_t perkyUntil_ = 0, bedtime_ = 0;            // after a snack
+  int toBedtime_ = 0;                                // minutes, if there is a clock
+  bool reacting_ = false, tuckedIn_ = false, snacked_ = false, unwell_ = false, playing_ = false, focusing_ = false, mischief_ = false;
   Nature nature_ = Nature::Easygoing;
   uint32_t tickledSince_ = 0, lastTickle_ = 0;
   int pokes_ = 0;

@@ -249,14 +249,14 @@ function showAnimal() {
   document.querySelector("link[rel=icon]").href = `pictures/${animal}/content.png`;
   document.querySelectorAll("[data-pose]").forEach((picture) => pose(picture, picture.dataset.pose));
   $("portrait").alt = ANIMALS[animal][1];
-  document.querySelectorAll(".animals").forEach((group) => group.querySelectorAll("button").forEach((button, i) => {
+  document.querySelectorAll(".animals:not(#kinds)").forEach((group) => group.querySelectorAll("button").forEach((button, i) => {
     button.setAttribute("aria-pressed", button.value === animal);
     button.hidden = i >= (pet?.animals ?? 3);   // there was no fairy before version 0.23
   }));
-  document.querySelectorAll(".animals").forEach((group) => (group.hidden = !pet?.animal));   // there was only the owl before version 0.20
+  document.querySelectorAll(".animals:not(#kinds)").forEach((group) => (group.hidden = !pet?.animal || Boolean(pet.pets)));   // since version 0.25 each pet stays what it is
 }
 
-for (const group of document.querySelectorAll(".animals")) {
+for (const group of document.querySelectorAll("#naming .animals, #anotherAnimal .animals")) {
   group.append(...Object.entries(ANIMALS).map(([kind, [name]]) => {
     const button = document.createElement("button"), picture = new Image(80, 80);
     Object.assign(button, { type: "button", value: kind, onclick: () => change({ animal: kind }) });
@@ -351,9 +351,9 @@ function showGrowth(growth) {
 function showName() {
   document.title = called;
   document.querySelectorAll(".name").forEach((place) => (place.textContent = called));
-  $("naming").hidden = pet?.name !== "";      // only while it has none
+  $("naming").hidden = pet?.name !== "" || pet.pets?.length === 0;   // only while it has none
   $("rename").hidden = !pet?.name;            // it couldn't be named before version 0.16
-  $("anotherAnimal").hidden = !pet?.name || !pet.animal;
+  $("anotherAnimal").hidden = !pet?.name || !pet.animal || Boolean(pet.pets);
   if (document.activeElement !== $("newName")) $("newName").value = pet?.name ?? "";
 }
 
@@ -377,10 +377,10 @@ function show() {
   $("connect").hidden = on;
   $("connect").disabled = $("cable").disabled = false;
   $("disconnect").hidden = !on;
-  $("status").textContent = !on ? "Not connected" : pet.hiding ? say("% is hiding. Look in every room, and on this page.") : say(MOODS[pet.mood] ?? "Connected");
+  $("status").textContent = !on ? "Not connected" : pet.pets?.length === 0 ? "Somebody new is on the way" : pet.hiding ? say("% is hiding. Look in every room, and on this page.") : say(MOODS[pet.mood] ?? "Connected");
   showAnimal();
   pose($("portrait"), on && MOODS[pet.mood] ? pet.mood : on ? "content" : "asleep");
-  $("portrait").classList.toggle("gone", on && Boolean(pet.hiding || pet.hop === 1 || pet.tagging));   // it is only ever in one place
+  $("portrait").classList.toggle("gone", on && Boolean(pet.hiding || pet.hop === 1 || pet.tagging || pet.pets?.length === 0));   // it is only ever in one place
   if (!on) return hidePeeker(), stopTag(), showLostHop(), waiting && showLostWeather();
 
   $("reminders").replaceChildren(...pet.reminders.map(showReminder));
@@ -389,7 +389,8 @@ function show() {
   $("today").hidden = !pet.tasks;
   $("tasks").replaceChildren(...tasks.map(showTask));
   $("noTasks").hidden = tasks.length > 0;
-  $("treats").textContent = pet.treats ? say(`%’s treat jar holds ${pet.treats}. Tap it in the Playroom to give one.`) : "";
+  $("treats").textContent = pet.treats ? say(`%’s treat jar holds ${pet.treats}. Tap it in the Playroom to give one.${pet.looks ? " One at bedtime buys half an hour more." : ""}`) : "";
+  showPets();
   showGrowth(pet.growth);
   showFocus();
   showGames();
@@ -460,11 +461,17 @@ $("addTask").onsubmit = (event) => {
   $("task").focus();
 };
 
+function plainName(text) {   // or nothing, and says so
+  const name = plain(text).slice(0, 12).trim();
+  if (!name) problem("The screen can only show plain letters and numbers. Try a different name.");
+  return name;
+}
+
 for (const [form, field] of [["firstNaming", "firstName"], ["rename", "newName"]]) {
   $(form).onsubmit = (event) => {
     event.preventDefault();
-    const name = plain($(field).value).slice(0, 12).trim();
-    if (!name) return problem("The screen can only show plain letters and numbers. Try a different name.");
+    const name = plainName($(field).value);
+    if (!name) return;
     $(field).blur();
     change({ name });
   };
@@ -515,10 +522,25 @@ $("cable").onclick = () => connect(overCable);
 $("disconnect").onclick = () => {
   greeting?.fail(new DOMException("stopped", "AbortError"));
   link?.close();
-  link = pet = known = parcel = null;
+  link = pet = known = parcel = arriving = asked = null;
   problem("");
   show();
 };
+
+// The pet looks towards the cursor while it crosses this page.
+const eyes = { at: "", sent: 0, timer: 0 };
+function lookAt(x, y) {
+  clearTimeout(eyes.timer);
+  if (!pet?.looks || pet.mood === "asleep" || pet.hiding || pet.hop === 1 || pet.tagging) return;   // it couldn't before version 0.24
+  const third = (part, whole) => Math.max(-1, Math.min(1, Math.floor((3 * part) / whole) - 1));
+  const at = [third(x, innerWidth), third(y, innerHeight)], now = performance.now();
+  const early = eyes.sent + (String(at) === eyes.at ? 1500 : 250) - now;
+  if (early > 0) return void (eyes.timer = String(at) === eyes.at ? 0 : setTimeout(lookAt, early, x, y));
+  eyes.at = String(at);
+  eyes.sent = now;
+  send({ look: at }).catch(() => {});
+}
+addEventListener("pointermove", (e) => e.pointerType === "mouse" && lookAt(e.clientX, e.clientY));
 
 suggestTime();
 showAnimal();

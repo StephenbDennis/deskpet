@@ -2,6 +2,7 @@
 
 #include "../board.h"
 #include "control.h"
+#include "dreams.h"
 #include "pages.h"
 #include "scene.h"
 #include "sounds.h"
@@ -43,6 +44,7 @@ void followFocus(uint32_t now) {
   if (was && focus.rang(now)) {
     board::log("focus finished, %d minutes", focusMinutes);
     mood.endFocus(now, true);
+    remember(Dream::Hourglass);
     gotSomethingDone(true);
     announce(Sound::Timer);
   }

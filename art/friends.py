@@ -434,6 +434,9 @@ BACKS = {"owl": owl_back, "fox": fox_back, "dragon": dragon_back, "fairy": fairy
 MOODS = ["content", "happy", "excited", "playful", "mischievous", "curious", "focused", "proud", "loving", "sleepy", "asleep", "daydreaming", "wistful", "grumpy", "worried", "startled", "unwell"]
 
 
+LOWER = {"dragon": 3}   # hats sit this much lower than on the owl; as in firmware/src/pet/scene.cpp
+
+
 def sheet(kind, k=5, per_row=9):
     cells = [PETS[kind](m) for m in MOODS] + [PETS[kind]("sleepy", yawn=True), BACKS[kind](), PETS[kind]("happy", wave=True), PETS[kind]("happy", wings=True), dangling(kind, 0),
                                               PETS[kind]("content", ears=True, eyes="none")]
@@ -446,7 +449,7 @@ def sheet(kind, k=5, per_row=9):
         x, y = 4 + i % per_row * 46, 13 + i // per_row * 56
         g.paste(c, x, y)
         if hat:
-            g.paste(prop(hat), x + OUTFITS[hat][0], y + OUTFITS[hat][1])
+            g.paste(prop(hat), x + OUTFITS[hat][0], y + OUTFITS[hat][1] + LOWER.get(kind, 0))
     return g.scaled(k)
 
 

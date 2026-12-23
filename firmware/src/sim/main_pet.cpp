@@ -28,6 +28,7 @@
 #include "../pet/growth.h"
 #include "../pet/hiding.h"
 #include "../pet/pet.h"
+#include "../pet/pets.h"
 #include "../pet/reminders.h"
 #include "../pet/scene.h"
 #include "../pet/signs.h"
@@ -1377,65 +1378,146 @@ void naming() {
   });
 }
 
-void whichAnimal() {
-  kindOfPet = 0;
-  const Step OWL = tap(60, 100), FOX = tap(180, 100), DRAGON = tap(60, 240), FAIRY = tap(180, 240), PLATE = tap(170, 20);
-  apart([&] {
-    kindOfPet = -1;
-    live({light(0), pause(500), shot("e0-first-start"), tap(120, 20), pause(300), DRAGON, pause(250), shot("e1-puff"), pause(1500), shot("e2-dragon"), POKE, pause(300)});
-    expect(sim::saved("animal", -1) == 2 && sim::count("animal: dragon") == 1, "a new pet asks what it should be, and becomes that");
-    expect(sim::count("sound: poof") == 1 && sim::logged("sound: boop"), "with a puff, and then all is as usual");
-    live({light(0), pause(500), shot("e3-restarted")});
-    expect(!sim::logged("animal: "), "it doesn't ask again");
+const Step OPEN_IT = tap(180, 294), NOT_NOW = tap(60, 294), OWL = tap(60, 100), FOX = tap(180, 100), DRAGON = tap(60, 220), FAIRY = tap(180, 220), PLATE = tap(170, 20);
+const Step NAMED = tap(180, 300), BACK = tap(60, 300), SURPRISE = tap(160, 82);
+const std::vector<Step> OPEN_PETS = {OPEN_SETTINGS, PLATE, pause(300)};
+
+std::vector<Step> typed(const std::string& name) {   // on the small keyboard
+  std::vector<Step> steps;
+  for (char c : name) {
+    int key = c == ' ' ? 26 : c == '<' ? 28 : (c | 32) - 'a';
+    steps.push_back(tap(key % 6 * 40 + 20, 104 + key / 6 * 35 + 17));
+  }
+  return steps;
+}
+
+std::vector<Step> joined(std::vector<std::vector<Step>> parts) {
+  std::vector<Step> all;
+  for (auto& part : parts) all.insert(all.end(), part.begin(), part.end());
+  return all;
+}
+
+int petCount() { return pet::petsHere(); }
+
+void movingIn() {
+  kindOfPet = -1;
+  apart([] {
+    live(joined({{light(0), command("time 14:20"), pause(500), shot("k0-parcel"), tap(120, 100), pause(200), shot("k1-jumps"), OPEN_IT, pause(200), shot("k2-who"), DRAGON, pause(300), shot("k3-name")}, typed("basil jr<<<"),
+                 {shot("k4-typed"), NAMED, pause(500), shot("k5-hello"), pause(1500), shot("k5-hello-later"), OPEN_IT, pause(600), shot("k6-tip-1"), OPEN_IT, pause(500), shot("k7-tip-2"), OPEN_IT, pause(500), shot("k8-tip-3"), OPEN_IT, pause(600), shot("k9-home"), POKE, pause(300)}}));
+    expect(sim::saved("animal", -1) == 2 && sim::savedText("name") == "Basil" && sim::logged("bluetooth name: Basil"), "a new pet comes in a parcel: somebody says who it is and what it is called");
+    expect(sim::count("hello from Basil") == 1 && sim::count("sound: tada") == 1 && sim::moods().back() == "happy", "it says hello, explains itself, and then all is as usual");
+    live({light(0), pause(500), shot("k9-restarted")});
+    expect(!sim::logged("a parcel comes"), "after a restart it is simply there");
   });
-  apart([&] {
-    kindOfPet = -1;
+  apart([] {
+    live({light(0), pause(500), OPEN_IT, pause(200), OWL, pause(200), BACK, pause(200), FOX, pause(200), SURPRISE, SURPRISE, shot("k4-surprise"), NAMED, pause(500), NOT_NOW, pause(300), POKE, pause(300)});
+    expect(sim::saved("animal", -1) == 1 && !sim::savedText("name").empty() && sim::count("hello from") == 1, "going back and choosing again is fine, it can suggest a name, and the tips can be skipped");
+  });
+  apart([] {
+    live({light(0), pause(500), OPEN_IT, pause(200), OWL, pause(200), NAMED, pause(500), shot("k5-unnamed"), NOT_NOW, pause(300)});
+    expect(sim::saved("animal", -1) == 0 && sim::savedText("name").empty() && sim::logged("hello from Deskpet"), "the name can wait");
+  });
+  apart([] {
+    live({light(0), pause(500), NOT_NOW, pause(500), POKE, pause(300)});
+    expect(sim::saved("animal", -1) == -1 && sim::logged("sound: boop"), "nobody has to: an owl stands in for now");
     live({light(0), pause(500), skip(2.1), POKE, pause(300)});
-    expect(sim::saved("animal", -1) == -1 && sim::logged("sound: boop"), "with no answer it is an owl for now, and asks again next time");
+    expect(sim::count("a parcel comes") == 1 && sim::logged("sound: boop"), "and the parcel comes back at the next start, and waits no longer than 2 minutes");
   });
-  apart([&] {
-    kindOfPet = -1;
-    live({light(0), pause(500), OWL, pause(300)});
-    expect(sim::saved("animal", -1) == 0 && sim::count("sound: poof") == 0, "an owl can stay an owl");
+  apart([] {
+    live({light(0), command("time 14:20"), pause(500), command("{\"hello\":1}"), command("{\"adopt\":{\"animal\":\"fairy\",\"name\":\"Fern\"}}"), pause(900), shot("k5-from-the-page"), OPEN_IT, pause(500), POKE, pause(300), command("{\"hello\":1}"), pause(100)});
+    expect(sim::saved("animal", -1) == 3 && sim::savedText("name") == "Fern" && sim::count("hello from Fern") == 1 && sim::logged("trick") && !sim::logged("sound: tada"), "the web page can open the parcel too, without a sound here");
+    expect(sim::everToldAbout("\"pets\":[]") && told("\"pets\":[{\"id\":0,\"name\":\"Fern\",\"animal\":\"fairy\",\"days\":0,\"out\":true}]"), "and hears who lives here");
   });
-  apart([&] {
-    kindOfPet = -1;
-    live({light(0), command("time 14:20"), pause(500), tap(180, 305), pause(300), FAIRY, pause(1500), shot("e8-fairy"), command("mood excited"), pause(700), shot("e9-fairy-excited"), command("mood grumpy"), pause(500), shot("e9-fairy-back"), command("{\"hello\":1}"), pause(200)});
-    expect(sim::saved("animal", -1) == 3 && sim::count("animal: fairy") == 1 && told("\"animal\":\"fairy\"") && told("\"animals\":4"), "it can be a fairy");
+  apart([] {
+    live({light(0), pause(500), command("{\"animal\":\"fox\"}"), pause(600), OPEN_IT, pause(400), POKE, pause(300)});
+    expect(sim::saved("animal", -1) == 1 && sim::count("hello from") == 1 && told("\"animal\":\"fox\""), "so can a page from before there were parcels");
   });
-  apart([&] {
-    kindOfPet = -1;
-    live({light(0), pause(500), command("{\"animal\":\"fox\"}"), pause(600), POKE, pause(300)});
-    expect(sim::saved("animal", -1) == 1 && sim::logged("sound: boop") && told("\"animal\":\"fox\""), "the web page can answer first");
+  apart([] {
+    live({light(0), pause(500), pairing(123456), pause(500), shot("e4-code-first"), pairing(0), pause(500), OPEN_IT, pause(200), pairing(123456), pause(300), pairing(0), pause(300), FOX, pause(300), NAMED, pause(400), NOT_NOW, pause(300), stroke(1500)});
+    expect(sim::moods().back() == "happy" && sim::saved("animal", -1) == 1, "a pairing code goes first, and then it goes on from there");
   });
-  apart([&] {
-    kindOfPet = -1;
-    live({light(0), pause(500), pairing(123456), pause(500), shot("e4-code-first"), pairing(0), pause(500), FOX, pause(300), stroke(1500)});
-    expect(sim::moods().back() == "happy" && sim::saved("animal", -1) == 1, "a pairing code goes first, and then it asks again");
+  apart([] {
+    live(joined({{light(0), command("time 23:30"), pause(500), shot("k0-parcel-at-night"), OPEN_IT, pause(200), FAIRY, pause(200)}, typed("Moth"), {NAMED, pause(700), shot("k5-hello-at-night"), NOT_NOW, skip(3)}}));
+    expect(sim::moods().back() == "asleep" && !sim::logged("sound:"), "at night it moves in quietly, and then goes to bed");
   });
-  apart([&] {
-    board::saveText("name", "Pip");
-    board::saveText("growth", "0 125 9 3 0 0 60 0 2");
+}
+
+void threePets() {
+  auto house = [] {   // one pet with a past
+    board::saveNumber("animal", 2);
+    board::saveText("name", "Basil");
+    board::saveText("growth", "1 125 9 3 0 0 60 0 2");
     board::saveNumber("outfit", 1);
-    live({light(0), command("time 14:20"), OPEN_SETTINGS, pause(300), PLATE, pause(300), shot("e5-change"), FOX, pause(1500), shot("e6-fox"), OPEN_SETTINGS, PLATE, pause(300), FOX, pause(500), OPEN_SETTINGS, PLATE, pause(300), BOOT_PRESS, pause(200), tap(120, 297), pause(300), POKE, pause(300)});
-    expect(sim::count("animal: ") == 1 && sim::saved("animal", -1) == 1, "the settings can change it, and picking the same one changes nothing");
-    expect(sim::savedText("name") == "Pip" && sim::saved("outfit", -1) == 1 && !sim::logged("quiet for") && sim::logged("sound: boop"), "it keeps its name, clothes and everything else");
+  };
+  const Step NEW_ONE = tap(120, 165), CALL_FIRST = tap(125, 98), CALL_SECOND = tap(125, 182), REMOVE_FIRST = tap(195, 98), REMOVE_SECOND = tap(195, 182), REMOVE_THIRD = tap(195, 266), DONE = tap(120, 305);
+  const Step SECOND = command("{\"adopt\":{\"animal\":\"fairy\",\"name\":\"Fern\"}}"), THIRD = command("{\"adopt\":{\"animal\":\"owl\",\"name\":\"Hoot\"}}");
+  apart([&] {
+    house();
+    live(joined({{light(0), command("time 14:20")}, OPEN_PETS, {shot("l0-one-pet"), NEW_ONE, pause(300), OPEN_IT, pause(200), FAIRY, pause(200)}, typed("Fern"), {NAMED, pause(600), shot("l1-hello-again"), OPEN_IT, pause(500)}, OPEN_PETS, {shot("l2-two-pets"), CALL_FIRST, pause(1500), shot("l3-called"), command("{\"hello\":1}"), pause(100)}}));
+    expect(sim::saved("animal1", -1) == 3 && sim::savedText("name1") == "Fern" && sim::logged("hello from Fern"), "a second pet moves in from the menu");
+    expect(sim::logged("Basil the dragon comes out") && sim::saved("pet", -1) == 0 && told("\"name\":\"Basil\",\"animal\":\"dragon\",\"days\":9,\"out\":true"), "and the first can be called back, as it was");
+    expect(sim::saved("outfit", -1) == 1 && sim::savedText("growth").compare(0, 9, "1 125 9 3") == 0, "with its clothes and its days");
   });
   apart([&] {
-    live({light(0), command("time 14:20"), pause(300), command("{\"animal\":\"cat\"}"), pause(200)});
-    expect(sim::count("animal: ") == 0 && sim::everToldAbout("can't turn into that"), "other animals are refused");
-  });
-  apart([&] {   // while it is doing something else
-    live({light(0), command("time 14:20"), pause(300), command("trick 4"), pause(700), command("{\"animal\":\"dragon\"}"), pause(500), command("mood asleep"), pause(300), command("{\"animal\":\"fox\"}"), pause(300), shot("e7-asleep"),
-          command("mood content"), command("hide 2"), pause(300), command("{\"animal\":\"owl\"}"), pause(1500), skip(3), POKE, pause(300)});
-    expect(sim::count("animal: ") == 3, "it can happen at any moment");
+    house();
+    live({light(0), command("time 14:20"), SECOND, pause(500), OPEN_IT, pause(300), command("{\"wear\":0}"), stroke(1500), command("{\"name\":\"Willow\"}"), pause(300), command("{\"call\":0}"), pause(500), command("{\"wear\":1}"), pause(100), command("{\"call\":1}"), pause(300)});
+    expect(sim::saved("outfit1", -1) == 0 && sim::saved("outfit", -1) == 1 && sim::savedText("name1") == "Willow" && sim::savedText("name") == "Basil", "each has its own name and clothes");
+    expect(!sim::savedText("growth1").empty() && sim::savedText("growth1") != sim::savedText("growth"), "and its own bond");
+    live({light(0), command("time 14:20"), pause(500), command("{\"hello\":1}"), pause(100)});
+    expect(sim::saved("pet", -1) == 1 && told("\"name\":\"Willow\",\"animal\":\"fairy\""), "whoever was out last is out after a restart");
   });
   apart([&] {
+    house();
+    live(joined({{light(0), command("time 14:20"), SECOND, pause(500), OPEN_IT, pause(300), THIRD, pause(500), OPEN_IT, pause(300), command("{\"adopt\":{\"animal\":\"fox\",\"name\":\"Rusty\"}}"), pause(300)}, OPEN_PETS, {shot("l4-full-house"), DONE, pause(300)}}));
+    expect(sim::everToldAbout("Three pets is a full house") && sim::saved("animal2", -1) == 0 && sim::saved("animal3", -1) == -1 && !told("Rusty"), "there is room for three");
+  });
+  apart([&] {
+    house();
+    live(joined({{light(0), command("time 14:20"), SECOND, pause(500), OPEN_IT, pause(300), task("Water the plant")}, OPEN_PETS, {REMOVE_FIRST, pause(300), shot("l5-sure"), NOT_NOW, pause(300), REMOVE_FIRST, pause(300), OPEN_IT, pause(300), shot("l6-removed"), DONE, pause(300), command("{\"hello\":1}"), pause(100)}}));
+    expect(sim::saved("animal", -9) == -1 && sim::savedText("name").empty() && sim::savedText("growth").empty() && sim::saved("animal1", -1) == 3, "a pet can be removed, and its things go with it");
+    expect(sim::count("a pet moves out") == 1 && told("\"text\":\"Water the plant\""), "but only when sure, and the tasks stay");
+    kindOfPet = -1;
+    live(joined({{light(0), command("time 14:20")}, OPEN_PETS, {tap(120, 80), pause(300), shot("l7-its-place"), OPEN_IT, pause(200), OWL, pause(200)}, typed("Hoot"), {NAMED, pause(500), OPEN_IT, pause(300)}}));
+    expect(sim::saved("animal", -1) == 0 && sim::savedText("name") == "Hoot" && sim::savedText("growth").find(" 9 3") == std::string::npos, "another can have its place, with a past of its own");
+  });
+  apart([&] {
+    house();
+    live(joined({{light(0), command("time 14:20"), SECOND, pause(500), OPEN_IT, pause(300)}, OPEN_PETS, {REMOVE_SECOND, pause(300), OPEN_IT, pause(1200), command("{\"hello\":1}"), pause(100)}}));
+    expect(sim::saved("pet", -1) == 0 && told("\"name\":\"Basil\",\"animal\":\"dragon\",\"days\":9,\"out\":true}]"), "when the one that is out goes, another comes out");
+  });
+  apart([&] {
+    house();
+    live(joined({{light(0), command("time 14:20")}, OPEN_PETS, {REMOVE_FIRST, pause(300), OPEN_IT, pause(700), shot("l8-parcel-again"), OPEN_IT, pause(200), FOX, pause(200)}, typed("Rusty"), {NAMED, pause(600), NOT_NOW, pause(300), command("{\"hello\":1}"), pause(100)}}));
+    expect(sim::saved("animal", -1) == 1 && sim::savedText("name") == "Rusty" && told("\"name\":\"Rusty\",\"animal\":\"fox\",\"days\":0"), "without any pet, the next parcel comes at once");
+  });
+  apart([&] {
+    house();
+    live(joined({{light(0), command("time 14:20")}, OPEN_PETS, {tap(125, 98), pause(300)}, typed("<<<<<Moss"), {shot("l9-rename"), NAMED, pause(300), DONE, pause(300)}}));
+    expect(sim::savedText("name") == "Moss" && sim::logged("bluetooth name: Moss"), "a pet can be renamed there");
+  });
+  apart([&] {   // wherever the one before was
+    house();
+    live({light(0), command("time 14:20"), SECOND, pause(500), OPEN_IT, pause(300), computer(true), command("{\"hop\":true}"), pause(600), command("{\"call\":0}"), pause(800), command("{\"hello\":1}"), pause(100), command("hide 2"), pause(300), command("{\"call\":1}"), pause(300),
+          command("room 3"), pause(3000), tap(50, 65), pause(500), command("{\"call\":0}"), pause(300), command("{\"call\":0}"), command("{\"call\":2}"), command("{\"sendOff\":7}"), pause(300)});
+    expect(sim::logged("home from the computer: another pet") && sim::logged("comes out: another pet") && sim::logged("hands down: another pet"), "it comes home first from the computer, a hiding place or a game");
+    expect(sim::count("the dragon comes out") == 2 && petCount() == 2 && !sim::logged("moves out"), "calling the one that is out, or nobody, changes nothing");
+  });
+  apart([&] {
+    house();
     const std::string folder = OUT + "/card3";
     std::filesystem::remove_all(folder);
-    live({pause(100), command("animal fox"), pause(300), command("mood grumpy"), pause(5000)}, folder);
-    expect(std::filesystem::exists(folder + "/fox/emotions/grumpy/body.pet") && std::filesystem::exists(folder + "/emotions/grumpy/body.pet") && !std::filesystem::exists(folder + "/dragon"), "the card gets the drawings of the animals that were picked");
+    live({pause(100), command("{\"adopt\":{\"animal\":\"fox\",\"name\":\"Rusty\"}}"), pause(300), OPEN_IT, command("mood grumpy"), pause(5000)}, folder);
+    expect(std::filesystem::exists(folder + "/fox/emotions/grumpy/body.pet") && std::filesystem::exists(folder + "/dragon/emotions/grumpy/body.pet") && !std::filesystem::exists(folder + "/fairy"), "the card gets the drawings of the pets that live here");
     expect(!sim::logged("trouble") && !sim::logged("not usable"), "and the pet plays them from there");
+  });
+  apart([&] {
+    live({light(0), command("time 14:20"), pause(300), command("{\"adopt\":{\"animal\":\"cat\",\"name\":\"Tom\"}}"), pause(200), command("{\"adopt\":{\"animal\":\"fox\",\"name\":\" \"}}"), pause(200), command("{\"animal\":\"cat\"}"), pause(200)});
+    expect(petCount() == 1 && sim::everToldAbout("needs an animal and a name") && sim::everToldAbout("can't turn into that"), "other animals are refused, and so is one without a name");
+  });
+  apart([&] {
+    house();
+    live({light(0), command("time 14:20"), pause(300), command("trick 4"), pause(700), command("{\"animal\":\"fox\"}"), pause(500), command("mood asleep"), pause(300), command("{\"animal\":\"owl\"}"), pause(300), shot("e7-asleep")});
+    expect(sim::count("animal: ") == 2 && sim::savedText("name") == "Basil" && petCount() == 1, "an older page can still change what it is");
   });
 }
 
@@ -1536,7 +1618,7 @@ void birthdayParty() {
 
 // ---------------------------------------------------------------- hide and seek
 
-const Step BOX = tap(210, 296);
+const Step BOX = tap(210, 296), POSTER = tap(50, 65), ROCK = tap(42, 278), PAPER = tap(120, 278), SCISSORS = tap(198, 278), STOP = tap(212, 214);
 const Step INTO_PLAYROOM = command("room 3");
 
 void hidingPlaces() {   // every one can be found by eye, and by tapping what shows
@@ -1551,6 +1633,156 @@ void hidingPlaces() {   // every one can be found by eye, and by tapping what sh
       expect(sim::logged("found after") && sim::logged("comes out: found") && sim::moods().back() == "happy", ("hiding place " + std::to_string(i) + " can be found").c_str());
     });
   }
+}
+
+int peeks[40];   // where the eyes went as each step began
+
+void peekAt(const std::vector<Step>& steps) {
+  begin(steps);
+  sim::onStep([](size_t step) { if (step < 40) peeks[step] = pet::looksToward().y ? pet::looksToward().x : 9; });
+  try { runPet(); } catch (sim::ScriptEnded&) {}
+}
+
+void handsGame() {
+  const std::vector<Step> ready = {light(0), command("time 14:20"), INTO_PLAYROOM, pause(3000), shot("i1-poster"), POSTER};
+  auto with = [&](std::vector<Step> then) {
+    std::vector<Step> steps = ready;
+    steps.insert(steps.end(), then.begin(), then.end());
+    return steps;
+  };
+  apart([&] {
+    std::vector<Step> steps = with({pause(400), shot("i2-pick-one"), pause(500), shot("i3-tell"), PAPER, pause(300), shot("i4-counting"), pause(1300), shot("i5-shown"), pause(8000)});
+    for (int i = 0; i < 6; i++) steps.insert(steps.end(), {SCISSORS, pause(5000)});
+    live(steps);
+    expect(sim::count("paper against its") == 1 && felt("playful"), "a tap on the poster starts rock, paper, scissors");
+  });
+  apart([&] {   // plays rock until somebody has won
+    std::vector<Step> steps = with({});
+    for (int i = 0; i < 5; i++) steps.insert(steps.end(), {pause(i ? 4850 : 1450), ROCK});
+    steps.push_back(pause(3000));
+    peekAt(steps);
+    int rounds = 0, told = 0;
+    std::string log = sim::since("rock, paper, scissors");
+    for (size_t at = 0; (at = log.find("rock against its ", at)) != std::string::npos; at += 17, rounds++) {
+      int its = log.compare(at + 17, 4, "rock") == 0 ? -1 : log.compare(at + 17, 5, "paper") == 0 ? 0 : 1;
+      if (peeks[7 + 2 * rounds] == its) told++;
+    }
+    printf("  %d rounds, %d given away\n", rounds, told);
+    expect(rounds >= 3 && told == rounds, "it always peeks at the hand it is about to play");
+  });
+  apart([&] {
+    std::vector<Step> steps = with({});
+    for (int i = 0; i < 30; i++) steps.insert(steps.end(), {pause(500), i % 2 ? ROCK : PAPER, pause(3500)});
+    live(steps);
+    bool finished = sim::logged(", 3 to ") || sim::logged(" to 3");
+    expect(finished && (felt("proud") || felt("happy")) && sim::count("rock, paper, scissors") == 1, "whoever wins 3 rounds wins, and it is glad either way");
+    expect(sim::logged("hands down: enough"), "the card goes away by itself");
+  });
+  apart([&] {
+    live(with({pause(500), STOP, pause(500), shot("i6-stopped"), POSTER, pause(500), GO_LEFT, pause(500)}));
+    expect(sim::logged("hands down: enough") && sim::logged("hands down: something came up") && !felt("grumpy"), "Stop ends it, and so does leaving the room");
+  });
+  apart([&] {
+    live(with({pause(1000), skip(1)}));
+    expect(sim::logged("hands down: nobody is playing") && !felt("proud"), "left alone, it puts its hands down without fuss");
+    expect(sim::since("hands down").find("sound:") == std::string::npos, "and in silence");
+  });
+  apart([&] {
+    live({light(0), clockAt(TUESDAY), INTO_PLAYROOM, pause(3000), command("{\"add\":{\"text\":\"Bins\",\"at\":" + std::to_string(TUESDAY + 30) + "}}"), POSTER, pause(1000), ROCK, pause(26000),
+          PAPER, pause(500), shot("i7-reminder-instead"), pause(300)});
+    expect(sim::logged("hands down: something came up"), "a reminder comes first");
+  });
+  apart([&] {
+    live({light(0), command("time 23:40"), INTO_PLAYROOM, pause(1500), POSTER, pause(500)});
+    expect(!sim::logged("rock, paper, scissors"), "nobody plays while it sleeps");
+  });
+  apart([&] {
+    std::vector<Step> steps = with({pause(300)});
+    steps.insert(steps.end(), {drag(120, 100, 160, 20, 150), pause(1000)});
+    live(steps);
+    expect(!sim::logged("in a row") && !sim::logged("hands down"), "the ball waits until the game is over");
+  });
+}
+
+void snacks() {
+  const std::vector<Step> fed = {light(0), command("time 22:05"), task("One"), NOTES, tap(100, 65), tap(120, 297)};
+  auto with = [&](std::vector<Step> then) {
+    std::vector<Step> steps = fed;
+    steps.insert(steps.end(), then.begin(), then.end());
+    live(steps);
+  };
+  apart([&] {
+    with({skip(3), INTO_PLAYROOM, pause(2500), JAR, pause(500), shot("j1-snack"), skip(20)});
+    expect(sim::logged("stays up a little longer") && sim::moods().back() != "sleepy" && sim::moods().back() != "asleep", "a snack at bedtime keeps it up");
+  });
+  apart([&] {
+    with({skip(3), INTO_PLAYROOM, pause(2500), JAR, skip(37)});
+    expect(sim::moods().back() == "sleepy", "half an hour later it is sleepy again, though the night has begun");
+  });
+  apart([&] {
+    with({skip(3), INTO_PLAYROOM, pause(2500), JAR, skip(53)});
+    expect(sim::moods().back() == "asleep", "and it sleeps half an hour after its bedtime");
+  });
+  apart([&] {
+    with({skip(3), INTO_PLAYROOM, pause(2500), JAR, skip(37), stroke(2500), pause(300)});
+    expect(sim::moods().back() == "asleep", "or when it is tucked in");
+  });
+  apart([&] {
+    with({command("time 14:20"), INTO_PLAYROOM, pause(2500), command("mood grumpy"), pause(300), JAR, pause(500)});
+    expect(sim::moods().back() == "happy" && !sim::logged("stays up"), "a snack also makes up a quarrel");
+  });
+}
+
+void dreams() {
+  apart([] {
+    live({light(0), command("time 23:30"), pause(5000), stroke(1500), pause(700), shot("j2-dream"), pause(8000), stroke(1500), pause(300)});
+    expect(sim::count("dreams of") == 2 && sim::moods().back() == "asleep" && !felt("happy"), "a stroke shows what it dreams of, and doesn't wake it");
+  });
+  apart([] {
+    live({light(0), command("time 21:00"), task("One"), task("Two"), NOTES, tap(100, 65), tap(100, 105), tap(120, 297), skip(3), command("time 23:30"), pause(5000), stroke(1500), pause(8000), stroke(1500), pause(700), shot("j3-dream-of-the-day")});
+    expect(sim::count("dreams of") == 2 && sim::count("dreams of a cookie") + sim::count("dreams of a trophy") == 2, "it dreams of what happened that day");
+  });
+  apart([] {
+    live({light(0), command("time 23:30"), pause(5000), POKE, pause(1500), command("time 14:20"), pause(3000), stroke(1500), pause(300)});
+    expect(!sim::logged("dreams of"), "a tap only lights the clock, and awake it has no dreams to show");
+  });
+}
+
+void daydreams() {
+  apart([] {
+    live({light(0), command("time 12:00"), skip(125), shot("j4-daydreaming"), POKE, pause(900), shot("j5-made"), pause(10000), shot("j6-put-away")});
+    expect(felt("daydreaming") && sim::count("made ") == 1 && sim::moods().back() == "happy", "a tap shows what it made while it daydreamed");
+  });
+  apart([] {
+    std::vector<Step> steps = {light(0), command("time 14:20")};
+    for (int i = 0; i < 16; i++) steps.insert(steps.end(), {command("mood daydreaming"), pause(1500), POKE, pause(900), {Step::Shot, 0, 0, 0, "j9-made-" + std::to_string(i)}});
+    live(steps);
+    int kinds = 0;
+    for (const char* what : {"made a drawing", "made a tower", "made a paper crane", "made a blanket fort"}) kinds += sim::logged(what);
+    expect(kinds == 4 && sim::count("made ") == 16, "a drawing, a tower, a paper crane or a blanket fort");
+  });
+  apart([] {
+    live({light(0), command("time 12:00"), skip(125), skip(40)});
+    expect(!sim::logged("made ") && onlyGentle(sim::moods()), "and it never asks anyone to look");
+  });
+}
+
+void looksAtCursor() {
+  apart([] {
+    peekAt({light(0), command("time 14:20"), pause(300), command("{\"look\":[-1,1]}"), pause(500), shot("j7-looks-left"), command("{\"look\":[1,1]}"), pause(500), shot("j8-looks-right"), pause(3000), pause(10)});
+    expect(peeks[5] == -1 && peeks[8] == 1 && peeks[10] == 9, "its eyes follow the cursor over the page, and then let it go");
+  });
+  apart([] {
+    begin({light(0), command("time 14:20"), pause(300), clockAt(TUESDAY), pause(300), command("{\"look\":[-1,1]}"), pause(300)});
+    static std::string before;
+    sim::onStep([](size_t step) { if (step == 5) before = sim::lastTold(); });
+    try { runPet(); } catch (sim::ScriptEnded&) {}
+    expect(!before.empty() && sim::lastTold() == before, "without an answer each time");
+  });
+  apart([] {
+    live({light(800), command("time 23:30"), skip(15), command("{\"look\":[-1,1]}"), pause(1500)});
+    expect(sim::backlight() == 0 && sim::moods().back() == "asleep", "and it doesn't light a sleeping screen");
+  });
 }
 
 void hideAndSeek() {
@@ -2299,7 +2531,7 @@ const struct {
     {"Interrupted", interruptedCarry}, {"Dizzy", dizzy}, {"Not dizzy", notDizzy}, {"Not dizzy asleep", dizzyAsleep}, {"First times", firstTimes},
     {"Set on the pet", setOnPet}, {"Rings", ringsOnPet}, {"Removed on the pet", removedOnPet}, {"Changed mind", changedMind},
     {"Many reminders", manyReminders}, {"No date", clockWithoutDate}, {"Clock on the desk", clockOnDesk},
-    {"Every sound", everySound}, {"Smooth", quietSoundsAreSmooth}, {"Rests low", restsLow}, {"Talks", talks}, {"Grumbles", grumbles}, {"Coos", coos}, {"Times kept", timesKept}, {"Never unasked", neverUnasked}, {"Who is connected", whoIsConnected}, {"Page on the same link", pageOnSameLink}, {"Naming", naming}, {"Which animal", whichAnimal}, {"Calendar", calendar}, {"Seasons", seasons}, {"Dressing", dressing}, {"Birthday", birthdayParty}, {"Morning paper", morningPaper}, {"Hiding places", hidingPlaces}, {"Hide and seek", hideAndSeek}, {"Cursor tag", cursorTag}, {"Doodle format", doodleFormat}, {"Hop to the computer", hopToComputer}, {"Cursor in its window", cursorInWindow}, {"Weather format", weatherFormat}, {"Weather in the window", windowWeather}, {"Weather checks", weatherChecks}, {"Weather in the paper", weatherPaper}, {"Letters", lettersCome}, {"Doodle light", doodleLight}, {"Doodle pad", doodlePad}, {"Workshop", workshop}, {"Touchpad moves", touchpadMoves}, {"Touchpad clicks", touchpadClicks},
+    {"Every sound", everySound}, {"Smooth", quietSoundsAreSmooth}, {"Rests low", restsLow}, {"Talks", talks}, {"Grumbles", grumbles}, {"Coos", coos}, {"Times kept", timesKept}, {"Never unasked", neverUnasked}, {"Who is connected", whoIsConnected}, {"Page on the same link", pageOnSameLink}, {"Naming", naming}, {"Moving in", movingIn}, {"Three pets", threePets}, {"Calendar", calendar}, {"Seasons", seasons}, {"Dressing", dressing}, {"Birthday", birthdayParty}, {"Morning paper", morningPaper}, {"Hiding places", hidingPlaces}, {"Hide and seek", hideAndSeek}, {"Rock, paper, scissors", handsGame}, {"Snacks", snacks}, {"Dreams", dreams}, {"Daydreams", daydreams}, {"Looks at the cursor", looksAtCursor}, {"Cursor tag", cursorTag}, {"Doodle format", doodleFormat}, {"Hop to the computer", hopToComputer}, {"Cursor in its window", cursorInWindow}, {"Weather format", weatherFormat}, {"Weather in the window", windowWeather}, {"Weather checks", weatherChecks}, {"Weather in the paper", weatherPaper}, {"Letters", lettersCome}, {"Doodle light", doodleLight}, {"Doodle pad", doodlePad}, {"Workshop", workshop}, {"Touchpad moves", touchpadMoves}, {"Touchpad clicks", touchpadClicks},
     {"Touchpad drags", touchpadDrags}, {"Touchpad scrolls", touchpadScrolls}, {"Right click", rightClicks}, {"BOOT stops", bootStops}, {"Purple", steadyPurple}, {"Purple, LED off", notWithLedOff},
     {"Media keys", mediaKeys}, {"Volume held", volumeHeld}, {"Shortcuts", shortcutKeys}, {"Tabs", tabs}, {"No computer", nobodyConnected}, {"Bad reception", badReception},
     {"No reception", noReception}, {"Never by itself", neverByItself}, {"Touchpad rests", touchpadRests}, {"Touchpad stays", touchpadStays}, {"Reminder over touchpad", reminderOverTouchpad},

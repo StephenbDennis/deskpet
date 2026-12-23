@@ -11,6 +11,11 @@ void drawScene(bool everything = false);
 void changeLooks();             // The pet has become another animal, in a puff of smoke
 void saveMemory(bool on);       // While it is on, the built-in pictures do instead of those on the card
 void drawPortrait(Animal a, int x, int y);   // straight to the screen, 80 pixels wide and high
+void paint(const Picture& p, int x, int y, int scale);   // also straight to the screen
+void lookToward(int x, int y, uint32_t lasts);           // -1, 0 or 1 each way
+board::Point looksToward();                              // now, for testing
+enum class Parcel : uint8_t { None, Closed, Open };
+void showParcel(Parcel p);      // instead of the pet, or around it
 void walkIn(Room r, int from);  // The pet follows you to a room, from the left (-1) or right (1)
 int petX();
 void placePet(int x);

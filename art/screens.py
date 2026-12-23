@@ -267,6 +267,111 @@ def hiding_box():
     return g
 
 
+def parcel(opened):
+    """What a new pet arrives in. Opened, its front goes over the pet."""
+    g = Grid(36, 30)
+    card, dark, light, ribbon, shade = (rgb(c) for c in ("d9a86a", "b8854a", "e8c08a", "e2506f", "b93a58"))
+    if opened:
+        for i in range(6):   # the flaps, folded out to both sides
+            g.rect(1 + i, 8 + i, 6, 1, light)
+            g.rect(29 - i, 8 + i, 6, 1, light)
+        g.rect(4, 13, 28, 15, card)
+        g.rect(4, 13, 28, 2, dark)
+    else:
+        g.rect(4, 11, 28, 17, card)
+        g.rect(3, 8, 30, 4, light)
+        g.rect(3, 11, 30, 1, dark)
+    g.rect(4, 26, 28, 2, dark)
+    g.rect(16, 13 if opened else 8, 4, 15 if opened else 20, ribbon)
+    g.rect(19, 13 if opened else 8, 1, 15 if opened else 20, shade)
+    if not opened:
+        g.rows(10, 1, ["_rrr______rrr_", "rrrrr____rrrrr", "rrssrr__rrssrr", "rrs_srrrrs_srr", "_rrrrrssrrrrr_", "__rrrrssrrrr__", "_____rrrr_____"], {"r": ribbon, "s": shade})
+    for x, y in ((8, 17), (11, 20), (8, 23)):   # so that it can breathe
+        g.rect(x, y, 2, 2, rgb("5c3827"))
+    g.rows(23, 17, ["_ww_ww_", "wwwwwww", "wwwwwww", "_wwwww_", "__www__", "___w___"], {"w": rgb("fdfaf2")})   # a heart on the label
+    g.outline(INK)
+    return g
+
+
+HANDS = {
+    "rock": ["_____________", "_____________", "_____________", "__ccc_cc_cc__", "_ccccdccdccc_", "ccccdccdccdcc", "ccccdccdccdcc", "cccccccccccc_", "cddddddccccc_", "_cccccccccc__", "__ccccccccc__", "___bbbbbbb___", "___bbbbbbb___"],
+    "paper": ["_____cc______", "__cc_cc_cc___", "__cc_cc_cc_cc", "__cc_cc_cc_cc", "__cc_cc_cc_cc", "__ccdccdccdcc", "__ccccccccccc", "c_ccccccccccc", "ccccccccccccc", "_cccccccccccc", "__cccccccccc_", "___bbbbbbbb__", "___bbbbbbbb__"],
+    "scissors": ["_cc_____cc___", "_ccc___ccc___", "__cc___cc____", "__ccc_ccc____", "___cc_cc_____", "___cccccc____", "__cccccccccc_", "__ccccdccdccc", "__ccccdccdccc", "__cddddcccccc", "___ccccccccc_", "____bbbbbbb__", "____bbbbbbb__"],
+}
+
+
+def hand(kind):
+    """In a white glove, for rock, paper, scissors."""
+    g = Grid(15, 15)
+    g.rows(1, 1, HANDS[kind], {"c": rgb("fdfaf2"), "d": rgb("b9c6d2"), "b": rgb("5a8fd6")})
+    g.outline(INK)
+    return g
+
+
+def hands_poster():
+    """On the Playroom's wall. Tap it to play."""
+    g = Grid(21, 22)
+    g.rect(1, 2, 19, 19, rgb("ffd45e"))
+    g.rect(2, 3, 17, 17, rgb("f9c4d4"))
+    g.outline(INK)
+    g.paste(hand("scissors"), 3, 4)
+    g.rows(9, 0, ["_rr_", "rrrr", "_rr_"], {"r": rgb("e2506f")})   # a pin
+    return g
+
+
+def dream():
+    """A cloud with room for whatever it dreams of, and two bubbles on the way there."""
+    g = Grid(28, 27)
+    for x, y, rx, ry in ((13.5, 9.5, 11.6, 6.6), (8, 7.5, 5.6, 5.6), (18.5, 7, 6.6, 5.6), (8.5, 12.5, 5.6, 4.6), (19, 12.5, 5.6, 4.6)):
+        g.ellipse(x, y, rx, ry, rgb("fdfaf2"))
+    g.ellipse(5.5, 20.5, 2.6, 1.6, rgb("fdfaf2"))
+    g.ellipse(2.5, 24.5, 1.1, 0.8, rgb("fdfaf2"))
+    g.outline(INK)
+    return g
+
+
+def made(kind):
+    """What it has been up to while daydreaming."""
+    if kind == "drawing":
+        g = Grid(18, 15)
+        g.rect(1, 1, 16, 13, rgb("fdfaf2"))
+        g.rows(2, 2, ["yyy______r____", "yyy_____rrr___", "yy_____rrrrr__", "______rrrrrrr_", "_______bbbbb__", "_f_____bbkbb_f", "fff____bbkbb__", "_g__g__bbkbb_g", "gggggggggggggg", "gggggggggggggg"],
+               {"y": rgb("ffd45e"), "r": rgb("e2506f"), "b": rgb("5a8fd6"), "k": rgb("3a261c"), "f": rgb("f49ac0"), "g": rgb("62b35c")})
+    elif kind == "tower":
+        g = Grid(13, 20)
+        for y, w, c in ((15, 11, "5a8fd6"), (11, 9, "f0b13c"), (7, 7, "62b35c")):
+            g.rect(6 - w // 2, y, w, 4, rgb(c))
+            g.rect(6 - w // 2, y + 3, w, 1, rgb("3a261c"))
+        g.rows(3, 1, ["___r___", "__rrr__", "__rrr__", "_rrrrr_", "_rrrrr_", "rrrrrrr"], {"r": rgb("e2506f")})
+    else:
+        g = Grid(20, 16)
+        g.rows(1, 1, ["______p___________", "______pp__________", "______ppp_____pp__", "p_____pppp____pp__", "pp____ppppp__pp_p_", "_pp___ppppq__pp___", "__pp_ppppqq_pp____", "___pppppqqqqpp____", "____ppppqqqqq_____",
+                      "_____pppqqqq______", "______ppqqq_______", "_______ppq________"],
+               {"p": rgb("a9def9"), "q": rgb("5a8fd6")})
+    g.outline(INK)
+    return g
+
+
+def fort(front):
+    """A blanket fort for the pet to sit in. The front goes over the pet, and leaves its face free."""
+    g = Grid(58, 48)
+    blanket, fold, inside = rgb("9478d3"), rgb("7a5cc0"), rgb("2f2d55")
+    for y in range(2, 47):
+        half = 4 + 23 * (min(y - 2, 40) / 40) ** 0.62
+        for x in range(58):
+            if abs(x - 28.5) <= half:
+                g.px(x, y, fold if (x + (y // 9) * 3) % 11 < 2 else blanket)
+    for x, y in ((10, 37), (48, 41), (23, 5), (35, 6), (6, 44), (47, 29)):   # stars on it
+        g.rows(x - 1, y - 1, ["_y_", "yyy", "_y_"], {"y": rgb("ffd45e")})
+    g.outline(INK)
+    for y in range(9, 48):   # the way in
+        for x in range(58):
+            d = ((x - 28.5) / 16) ** 2 + ((y - 30) / 21) ** 2 if y < 30 else ((x - 28.5) / 16) ** 2
+            if d <= 1:
+                g.px(x, y, INK if d > 0.87 else (0, 0, 0, 0) if front else inside)
+    return g
+
+
 COOKIE = ["__cccc__", "_cccccc_", "ccdccccc", "ccccccdc", "cdcccccc", "ccccdccc", "_cccccc_", "__cccc__"]
 
 

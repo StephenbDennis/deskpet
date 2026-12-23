@@ -4,6 +4,7 @@ namespace {
 
 constexpr uint32_t SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE;
 constexpr uint32_t GOOD_LASTS = 2 * MINUTE, STARTLED_LASTS = 20 * SECOND, GRUMPY_LASTS = 5 * MINUTE, WOKEN_LASTS = MINUTE;
+constexpr uint32_t STAYS_UP = 30 * MINUTE;   // past bedtime, for a snack
 constexpr int DUSK_MINUTES = 30;             // how long before quiet hours the pet gets sleepy
 constexpr int POKES = 5, CHEEKY_POKES = 8;   // this many within POKE_WINDOW are too many
 constexpr uint32_t TICKLES = 10 * SECOND, CHEEKY_TICKLES = 20 * SECOND;   // and so is this much tickling
@@ -46,7 +47,8 @@ Phase MoodEngine::phaseOf(const World& w) {
 void MoodEngine::update(const World& w) {
   phase_ = phaseOf(w);
   clock_ = w.clock;
-  if (phase_ == Phase::Day) tuckedIn_ = false;
+  toBedtime_ = phase_ == Phase::Dusk && w.clock >= 0 ? (w.quietFrom - w.clock + 1440) % 1440 : 0;
+  if (phase_ == Phase::Day) tuckedIn_ = snacked_ = false;
   if (reacting_ && (int32_t)(w.now - ends_) >= 0) reacting_ = false;
   if (!reacting_) settle(w.now);
 }
@@ -83,13 +85,7 @@ void MoodEngine::stroke(uint32_t now, int travelled) {
     case Mood::Unwell:
       break;
     case Mood::Grumpy:   // forgiven
-      if (travelled < LONG_STROKE) break;
-      if (phase_ == Phase::Night) {
-        reacting_ = false;
-        settle(now);
-      } else {
-        feel(Mood::Happy, now, GOOD_LASTS);
-      }
+      if (travelled >= LONG_STROKE) forgive(now);
       break;
     case Mood::Sleepy:   // tucked in
       if (travelled < LONG_STROKE) break;
@@ -100,6 +96,21 @@ void MoodEngine::stroke(uint32_t now, int travelled) {
       if (travelled >= (nature_ == Nature::Cuddly ? CUDDLY_STROKE : LOVING_STROKE)) feel(Mood::Loving, now, GOOD_LASTS);
       else if (travelled >= SHORT_STROKE && mood_ != Mood::Loving) feel(Mood::Happy, now, GOOD_LASTS);
   }
+}
+
+void MoodEngine::forgive(uint32_t now) {
+  if (phase_ == Phase::Night) return calm(now);   // back to sleep
+  feel(Mood::Happy, now, GOOD_LASTS);
+}
+
+bool MoodEngine::snack(uint32_t now) {
+  if (mood_ == Mood::Grumpy) return forgive(now), true;
+  if (mood_ != Mood::Sleepy || snacked_) return false;
+  snacked_ = true;
+  perkyUntil_ = now + STAYS_UP;
+  bedtime_ = now + toBedtime_ * MINUTE + STAYS_UP;
+  feel(Mood::Happy, now, GOOD_LASTS);
+  return true;
 }
 
 void MoodEngine::hold(uint32_t now) {   // coaxes a startled pet back
@@ -163,9 +174,10 @@ void MoodEngine::feel(Mood m, uint32_t now, uint32_t lasts) {
 void MoodEngine::settle(uint32_t now) {
   uint32_t alone = now - lastTouch_;
   if (focusing_) return become(Mood::Focused, now);   // stays up with you, whatever the hour
-  if (phase_ == Phase::Night || tuckedIn_) return become(Mood::Asleep, now);
+  const bool perky = snacked_ && (int32_t)(perkyUntil_ - now) > 0, up = snacked_ && (int32_t)(bedtime_ - now) > 0;
+  if ((phase_ == Phase::Night && !up) || tuckedIn_) return become(Mood::Asleep, now);
   if (mischief_ && !unwell_) return become(Mood::Mischievous, now);
-  if (phase_ == Phase::Dusk) return become(Mood::Sleepy, now);
+  if (phase_ != Phase::Day && !perky) return become(Mood::Sleepy, now);
   if (unwell_) return become(Mood::Unwell, now);
   if (playing_) return become(Mood::Playful, now);
   if (clock_ >= LATE_EVENING && alone >= HOUR) return become(Mood::Wistful, now);

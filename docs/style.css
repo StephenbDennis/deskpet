@@ -38,6 +38,7 @@ button.primary:focus-visible { outline-color: var(--ink); }
 
 form, .settings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; align-items: end; }
 .short { grid-template-columns: 1fr auto; }
+#introName { grid-template-columns: 1fr auto auto; }
 .short button { grid-column: auto; height: 44px; }
 .short label:only-child { grid-column: 1 / -1; }
 .animals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
@@ -60,10 +61,23 @@ input[type=range] { padding: 0; border: 0; background: none; accent-color: var(-
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 @media (max-width: 480px) {
   form:not(.short), .animals { grid-template-columns: 1fr 1fr; }
-  form label:has(select) { grid-column: 1 / -1; }
+  form label:has(select), #introName label { grid-column: 1 / -1; }
+  #introName { grid-template-columns: 1fr 1fr; }
   #portrait { width: 120px; height: 120px; }
 }
 #endFocus { margin-top: 12px; }
+
+/* Who lives here */
+#parcel, #insider, #petList img { display: block; image-rendering: pixelated; }
+#parcel { margin: 4px 0; animation: wriggle 2.2s infinite; }
+@keyframes wriggle { 0%, 32%, 100% { transform: none; } 4%, 12%, 20%, 28% { transform: translateX(-3px); } 8%, 16%, 24% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { #parcel { animation: none; } }
+#intro #kinds { margin-top: 0; }
+#tips { margin: 0; padding-left: 1.3em; }
+#pets { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+#pets summary { cursor: pointer; }
+#petList { margin-top: 8px; }
+.alert { border-color: var(--alert); color: var(--alert); }
 
 /* The games */
 #portrait.gone { visibility: hidden; }

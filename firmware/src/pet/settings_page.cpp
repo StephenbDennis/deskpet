@@ -115,7 +115,7 @@ void drawSettings(const Settings& s) {
   g().setTextDatum(textdatum_t::top_left);
   g().setTextColor(INK);
   g().drawString("Settings", 14, 12);
-  std::string name = pet::petName();   // opens the page to pick another animal
+  std::string name = pet::petName();   // opens the page with all of them
   button(116, 6, 112, 32, "");
   if (g().textWidth(name.c_str()) > 104) g().setFont(&fonts::DejaVu9);
   g().drawString(name.c_str(), 172, 22);
@@ -163,7 +163,7 @@ void showSettings(Settings& s, Finger& finger, BootButton& boot) {
       heldRow = -1;
       if (finger.at.y >= 274) break;
       if (finger.at.y < TOP - 4 && finger.at.x >= 110) {
-        if (pet::chooseAnimal(false)) break;   // to see it
+        if (pet::showPets()) break;
         drawSettings(s);
         continue;
       }

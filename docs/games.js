@@ -28,6 +28,7 @@ addEventListener("resize", () => peeking && showPeeker());
 
 function showGames() {
   $("play").hidden = pet.hiding === undefined;   // it knew neither game before version 0.18
+  $("handsNote").hidden = !pet.looks;            // nor this one before 0.24
   if (pet.hiding === 2 && document.visibilityState === "visible") {
     if (!peeking) send({ hosting: true }).catch(() => {});
     showPeeker();

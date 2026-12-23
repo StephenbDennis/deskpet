@@ -13,7 +13,7 @@ bool asking();           // a reminder, the timer or a finished focus session wa
 bool cardWaiting();      // whether a card should take over from a page that stays open
 void remindersChanged();
 
-bool chooseAnimal(bool first);   // asks which one to be; false if nobody answered
+bool showPets();         // who lives here; true if there is something to see, so the page behind it closes too
 void showPasskey();
 void showFault();        // what the pet has when unwell, and the medicine
 void showTasks();

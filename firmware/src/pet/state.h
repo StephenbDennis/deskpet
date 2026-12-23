@@ -54,7 +54,7 @@ extern bool lampLit;
 extern int treats;           // earned, not yet eaten
 extern uint32_t ateAt;       // when the pet last got a treat, or 0
 extern int card;             // id of the reminder on screen, TIMER_CARD, or 0
-constexpr int TIMER_CARD = -1, QUESTION_CARD = -2, FOCUS_CARD = -3, STRETCH_CARD = -4;   // and the parts of a stretch below that
+constexpr int TIMER_CARD = -1, QUESTION_CARD = -2, FOCUS_CARD = -3, HANDS_CARD = -4, INTRO_CARD = -5, STRETCH_CARD = -6;   // and the parts of a stretch below that
 enum class Outfit : uint8_t { None, Scarf, Hat, Crown, Season, Wreath, SunHat, Acorn, Bobble, PartyHat };   // the last five come with the date
 extern Outfit outfit;        // what someone chose
 extern int found;            // the gift the pet is wondering about, or -1

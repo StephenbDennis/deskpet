@@ -206,6 +206,8 @@ void drawCake() {
   if (!candles() && isWithin(1500, confettiSince, world.now)) canvas.draw(symbol_steam, 49, 58 - (int)(world.now - confettiSince) / 300);
 }
 
+void celebrate(uint32_t now) { confettiSince = now | 1; }
+
 void drawConfetti() {
   if (!isWithin(CONFETTI, confettiSince, world.now)) return;
   static const uint16_t COLOURS[] = {0xE28D, 0xF5C9, 0x5C7A, 0x658B, 0xFE1A};

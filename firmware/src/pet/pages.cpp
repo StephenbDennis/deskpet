@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "../board.h"
+#include "hands.h"
 #include "helper.h"
 #include "scene.h"
 #include "sounds.h"
@@ -11,30 +12,8 @@
 namespace pet {
 namespace {
 
-constexpr int CARD_TOP = CARD_ROWS * 4;
 
 // ---------------------------------------------------------------- the card the pet stands on
-
-void drawCard(const std::string& text, const char* above, const char* left, const char* right = "Done") {
-  g().fillRect(0, CARD_TOP, 240, 320 - CARD_TOP, PAPER);
-  g().fillRect(0, CARD_TOP, 240, 4, INK);
-  g().setFont(&fonts::DejaVu12);
-  g().setTextDatum(textdatum_t::top_center);
-  g().setTextColor(SOFT);
-  g().drawString(above, 120, CARD_TOP + 9);
-  std::string lines[3];
-  g().setFont(&fonts::DejaVu18);
-  int height = 22, count = wrap(text, 220, lines, 2);
-  if (count > 2) {
-    g().setFont(&fonts::DejaVu12);
-    height = 16;
-    count = wrap(text, 224, lines, 3);
-    if (count > 3) count = 3;
-  }
-  g().setTextColor(INK);
-  for (int i = 0; i < count; i++) g().drawString(lines[i].c_str(), 120, CARD_TOP + 28 + (48 - count * height) / 2 + i * height);
-  twoButtons(left, right);
-}
 
 void showCard(const Reminder* r) {
   if (card == TIMER_CARD) {
@@ -47,6 +26,7 @@ void showCard(const Reminder* r) {
     snprintf(text, sizeof(text), "%d minutes of focus", focusMinutes);
     return drawCard("Well done!", text, "5 min break");
   }
+  if (card == HANDS_CARD) return showHands();
   if (card <= STRETCH_CARD) {
     static const char* const PARTS[STRETCHES] = {"Stand up and reach for the ceiling", "Roll your shoulders, nice and slowly", "Look at something far away", "Take three slow breaths"};
     int part = STRETCH_CARD - card;
@@ -174,6 +154,7 @@ bool remind() {
       mood.calm(world.now);
     }
   }
+  if (!wanted && playingHands()) wanted = HANDS_CARD;
   if (!wanted && stretching) wanted = STRETCH_CARD - (stretching - 1);
   if (focus.rang(world.now)) wanted = FOCUS_CARD;
   if (timer.rang(world.now)) wanted = TIMER_CARD;
@@ -185,12 +166,13 @@ bool remind() {
     if (bool(card) != was) drawScene(true);
     return finger.pressed;
   }
-  if (!card || !finger.pressed || finger.at.y < BUTTONS - 6) return false;
+  if (!card || !finger.pressed || finger.at.y < (card == HANDS_CARD ? CARD_TOP : BUTTONS - 6)) return false;
   if (!screenOn) return true;
   bool done = finger.at.x >= 120;
   if (card == TIMER_CARD) answerTimer(done);
   else if (card == QUESTION_CARD) answerQuestion(done);
   else if (card == FOCUS_CARD) answerFocus(done);
+  else if (card == HANDS_CARD) tapHands(finger.at);
   else if (card <= STRETCH_CARD) done ? nextStretch(world.now) : stopStretch();
   else answerReminder(done, t);
   return true;

@@ -9,6 +9,8 @@
 #include "hiding.h"
 #include "hop.h"
 #include "pages.h"
+#include "pets.h"
+#include "scene.h"
 #include "sounds.h"
 #include "weather.h"
 
@@ -30,6 +32,10 @@ void handlePage(JsonDocument& doc, bool fromComputer) {
   if (!doc["pull"].isNull()) {       // many times a second, so without an answer
     if (doc["pull"].is<JsonArray>() && fromComputer) pullCursor(doc["pull"][0] | NAN, doc["pull"][1] | NAN);
     else releaseCursor();
+    return;
+  }
+  if (doc["look"].is<JsonArray>()) {   // the cursor crosses the page; also without an answer
+    if (!finger.down && card != HANDS_CARD) lookToward(within(doc["look"][0] | 0, -1, 1), within(doc["look"][1] | 0, -1, 1), 2500);
     return;
   }
   if (doc["time"].is<int64_t>()) setTime(doc["time"]);
@@ -66,6 +72,16 @@ void handlePage(JsonDocument& doc, bool fromComputer) {
     if (kind == ANIMALS) return refuse("The pet can't turn into that.");
     become((Animal)kind);
   }
+  if (JsonObject wanted = doc["adopt"]) {   // a new pet, picked and named on the page
+    int kind = 0;
+    while (kind < ANIMALS && wanted["animal"] != animalName((Animal)kind)) kind++;
+    const std::string name = cleanName(wanted["name"] | "");
+    if (kind == ANIMALS || name.empty()) return refuse("A new pet needs an animal and a name.");
+    if (!adopt((Animal)kind, name)) return refuse("Three pets is a full house. Remove one first.");
+    introWanted = Intro::Hello;
+  }
+  if (doc["call"].is<int>()) callPet(doc["call"]);
+  if (doc["sendOff"].is<int>()) sendOff(doc["sendOff"]);
   if (doc["hello"] | 0) tellDoodle();
   if (doc["doodle"].is<std::string>()) {
     if (const char* wrong = receiveDoodle(doc["doodle"])) return refuse(wrong);
@@ -135,6 +151,19 @@ void tellState() {
   pet["name"] = chosenName;   // empty until someone picks one
   pet["animal"] = animalName(animal);
   pet["animals"] = ANIMALS;   // to choose from
+  pet["most"] = MOST_PETS;
+  JsonArray all = pet["pets"].to<JsonArray>();   // none until the first one has moved in
+  for (int i = 0; i < MOST_PETS; i++) {
+    const Resident r = residentAt(i);
+    if (!r.here) continue;
+    JsonObject one = all.add<JsonObject>();
+    one["id"] = i;
+    one["name"] = r.name;
+    one["animal"] = animalName(r.animal);
+    one["days"] = r.days;
+    one["out"] = r.out;
+  }
+  pet["looks"] = true;        // at the cursor on the page
   pet["mood"] = moodName(mood.mood());
   pet["computer"] = board::link().computer;
   pet["due"] = card;

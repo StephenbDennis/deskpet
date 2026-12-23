@@ -8,9 +8,11 @@
 #include "../deskpet_art.h"
 #include "animation.h"
 #include "decor.h"
+#include "dreams.h"
 #include "doodles.h"
 #include "helper.h"
 #include "hiding.h"
+#include "hands.h"
 #include "hop.h"
 #include "sounds.h"
 
@@ -119,8 +121,23 @@ struct Flight {
 
 Outfit worn = Outfit::None;   // today, whatever was chosen
 
+struct {
+  Parcel state = Parcel::None;
+  uint32_t since = 0;
+} parcel;
+
+void drawParcel(int floor) {   // it wriggles now and then, and jumps when somebody taps it
+  const uint32_t t = world.now - parcel.since;
+  int x = 12, y = floor + 11;
+  if (t < 400) y -= lroundf(5 * sinf(t / 400.0f * 3.1416f));
+  else if (t % 2200 < 700) x += t / 70 % 2 ? 1 : -1;
+  canvas.draw(prop_parcel, x, y);
+}
+
 void drawOutfit(int x, int y, int head) {   // for a pet facing the front, or the back except for the scarf
+  static const int8_t LOWER[ANIMALS] = {0, 0, 3, 0};   // hats, on a head that isn't the owl's
   y += head;
+  if (worn != Outfit::Scarf) y += LOWER[(int)animal];
   switch (worn) {
     case Outfit::Scarf: return canvas.draw(prop_scarf, x + 7, y + 21);
     case Outfit::Hat: return canvas.draw(prop_hat, x + 10, y - 6);
@@ -395,7 +412,7 @@ void drawPet(Room shown, int floor) {
   if (flight.state != Flight::Grounded) return drawAloft(floor);
   if (stretching && card <= STRETCH_CARD) return drawStretch(floor);
   if (performing()) return drawTrick(floor);
-  if (world.capsLock && cheerful()) {   // so much shouting
+  if (world.capsLock && cheerful() && card != HANDS_CARD) {   // so much shouting
     ears.load(poseOf(EARS), canvas, cardNow());
     canvas.draw(ears.frame(now % 1600 >= 800), idle.x, floor);
     return;
@@ -413,6 +430,15 @@ void drawPet(Room shown, int floor) {
     if (eyes) drawEyes(*eyes, x, y, look.head + frame, lookX, lookY);
     if (m != Mood::Sleepy && m != Mood::Unwell) drawOutfit(x, y, look.head + frame);
   };
+  if (card == HANDS_CARD) {
+    stand(idle.x, floor - handsBeat(), 0);
+    return drawHand(idle.x, floor);
+  }
+  if (showsMade()) {
+    drawMade(idle.x, floor, true);
+    stand(idle.x, floor, breath);
+    return drawMade(idle.x, floor, false);
+  }
 
   switch (m) {
     case Mood::Content: {
@@ -489,6 +515,7 @@ void drawPet(Room shown, int floor) {
       drawEyes(eyes_closed, spot, floor, 2 + slow);
       if (now % 5000 >= 1200) canvas.draw(symbol_small_z, 6, floor + 13);
       if (now % 5000 >= 2400) canvas.draw(symbol_big_z, 2, floor + 6);
+      if (!card) drawDream();
       break;
     }
     case Mood::Daydreaming: {
@@ -534,7 +561,7 @@ void drawPet(Room shown, int floor) {
       canvas.draw(prop_thermometer, idle.x + 21, floor + 19 + breath);
       break;
   }
-  if (finger.down) gaze.follow(finger.at, idle.x, floor, now);
+  if (finger.down && card != HANDS_CARD) gaze.follow(finger.at, idle.x, floor, now);
 
   bool calm = m == Mood::Content || m == Mood::Happy || m == Mood::Curious || m == Mood::Playful;
   if (holdsLetter()) canvas.draw(prop_letter, idle.x + 11, floor + 21);
@@ -588,21 +615,30 @@ void saveMemory(bool on) {
   if (!on) unwritten = false;
 }
 
+void paint(const Picture& p, int x, int y, int scale) {
+  for (int j = 0; j < p.h; j++)
+    for (int i = 0, end; i < p.w; i = end) {   // in runs of one colour
+      uint8_t c = p.cells[j * p.w + i];
+      for (end = i + 1; end < p.w && p.cells[j * p.w + end] == c;) end++;
+      if (c) board::screen().fillRect(x + scale * i, y + scale * j, scale * (end - i), scale, deskpet_palette[c]);
+    }
+}
+
 void drawPortrait(Animal a, int x, int y) {
-  auto dot = [&](const Picture& p, int left, int top) {
-    for (int j = 0; j < p.h; j++)
-      for (int i = 0, end; i < p.w; i = end) {   // as few strokes as possible
-        uint8_t c = p.cells[j * p.w + i];
-        for (end = i + 1; end < p.w && p.cells[j * p.w + end] == c;) end++;
-        if (c) board::screen().fillRect(x + 2 * (left + i), y + 2 * (top + j), 2 * (end - i), 2, deskpet_palette[c]);
-      }
-  };
   board::screen().startWrite();
-  dot(animal_sheets[(int)a][(int)Mood::Content]->frames[0], 0, 0);
-  dot(eyes_open, 11, 12);
-  dot(eyes_open, 24, 12);
+  paint(animal_sheets[(int)a][(int)Mood::Content]->frames[0], x, y, 2);
+  paint(eyes_open, x + 22, y + 24, 2);
+  paint(eyes_open, x + 48, y + 24, 2);
   board::screen().endWrite();
 }
+
+void lookToward(int x, int y, uint32_t lasts) {
+  gaze.x = x;
+  gaze.y = y;
+  gaze.ends = world.now + lasts;
+}
+
+board::Point looksToward() { return reached(world.now, gaze.ends) ? board::Point{0, 0} : board::Point{gaze.x, gaze.y}; }
 
 void installArt() {
   canvas.setPalette(deskpet_palette);
@@ -693,6 +729,11 @@ void placePet(int x) {
   idle.rushing = false;
 }
 
+void showParcel(Parcel p) {
+  parcel.state = p;
+  parcel.since = world.now;
+}
+
 void walkIn(Room r, int from) {
   room = r;
   roomSince = world.now;
@@ -706,7 +747,7 @@ void walkIn(Room r, int from) {
 void drawScene(bool everything) {
   uint32_t now = world.now;
   Mood m = mood.mood();
-  Room shown = !card ? room : isAsleep() ? Room::Bedroom : Room::Living;
+  Room shown = !card || card == HANDS_CARD ? room : card == INTRO_CARD ? Room::Living : isAsleep() ? Room::Bedroom : Room::Living;
   bool evening = mood.phase() != Phase::Day || (world.clock >= 0 && (world.clock >= EVENING_START || world.clock < EVENING_END));
   if (world.dawn >= 500) evening = false;   // the sunrise alarm
   loadArt(poseOf((int)m), shown);
@@ -724,12 +765,15 @@ void drawScene(bool everything) {
   if (shown == Room::Playroom) {
     canvas.draw(treats ? jar_full : jar_empty, 1, 38);
     canvas.draw(prop_box, 45, 68);
+    canvas.draw(prop_hands, 3, 6);
     if (hasPicture()) drawPicture();
   }
 
-  if (petIn(shown)) drawPet(shown, card ? CARD_ROWS - 40 : spotOf(shown).y);
+  if (parcel.state == Parcel::Closed) drawParcel(CARD_ROWS - 40);
+  else if (petIn(shown)) drawPet(shown, card ? CARD_ROWS - 40 : spotOf(shown).y);
   else if (hiding()) drawHidden(shown);
   else if (away()) drawBackSoon(shown);
+  if (parcel.state == Parcel::Open) canvas.draw(prop_parcelopen, idle.x + 2, CARD_ROWS - 29);
   if (isWithin(PUFF, changedAt, now) && petIn(shown)) canvas.draw(prop_smoke, idle.x + 2, (card ? CARD_ROWS - 40 : spotOf(shown).y) + 6 - (int)(now - changedAt) / 150);
 
   if (shown == Room::Living && !card) {

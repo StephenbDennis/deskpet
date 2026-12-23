@@ -13,6 +13,7 @@
 <script src="weather.js" defer></script>
 <script src="hop.js" defer></script>
 <script src="tricks.js" defer></script>
+<script src="pets.js" defer></script>
 </head>
 <body>
 <main>
@@ -34,11 +35,39 @@
       <li>Choose <b>Deskpet</b> and type the 6-digit code from its screen.</li>
       <li>Come back here, press <b>Connect</b> and pick <b>Deskpet</b> from the list.</li>
     </ol>
-    <p>If you have already given it a name, look for that instead. Pairing is only needed once. After that, press Connect whenever you open this page.</p>
+    <p>If your pet already has a name, look for that instead. With several pets, it is the one that is out. Pairing is only needed once. After that, press Connect whenever you open this page.</p>
     <p><button id="cable" class="link">Connect with a USB cable instead</button> · <a href="install.html">Install or update</a></p>
   </section>
 
   <div id="connected" hidden>
+    <section id="intro" hidden>
+      <div data-step="parcel">
+        <h2>A parcel for you!</h2>
+        <img id="parcel" src="pictures/things/parcel.png" width="144" height="120" alt="A cardboard box with a pink bow, a heart on its label and holes to breathe through">
+        <p>Something inside is wriggling.</p>
+        <p><button id="openParcel" class="primary">Open it</button> <button id="keepShut">Not now</button></p>
+      </div>
+      <div data-step="who" hidden>
+        <h2>Who is inside?</h2>
+        <div id="kinds" class="animals" role="group" aria-label="Which pet"></div>
+        <p><button id="backToParcel">Back</button></p>
+      </div>
+      <div data-step="name" hidden>
+        <h2>What is its name?</h2>
+        <img id="insider" src="pictures/owl/content.png" width="120" height="120" alt="">
+        <form id="introName" class="short">
+          <label>Name <input id="petName" maxlength="12" required autocomplete="off"></label>
+          <button type="button" id="idea">Surprise me</button>
+          <button class="primary">Say hello</button>
+        </form>
+        <p><button id="backToKinds">Back</button></p>
+      </div>
+      <div data-step="hello" role="status" hidden>
+        <h2 id="helloName"></h2>
+        <ul id="tips"></ul>
+        <p><button id="metIt" class="primary">Hello!</button></p>
+      </div>
+    </section>
     <section id="naming" hidden>
       <h2>Meet your pet</h2>
       <div class="animals" role="group" aria-label="Which pet"></div>
@@ -176,6 +205,7 @@
       </div>
       <p id="tagResult" class="soft" role="status"></p>
       <p class="soft">For hide and seek, tap the cardboard box in the Playroom on <span class="name">Deskpet</span>’s own screen. With this page open, it may hide here too.</p>
+      <p id="handsNote" class="soft">The poster beside it starts rock, paper, scissors. <span class="name">Deskpet</span> has a tell, if you watch closely.</p>
     </section>
 
     <section>
@@ -219,6 +249,12 @@
       <p class="soft" id="signsHelp">With signs on, <span class="name">Deskpet</span> silently holds up a small sign for a minute after 3 hours at the computer, and once past bedtime. Tap it for a 1-minute stretch, or ignore it.</p>
       <p class="soft">The sunrise alarm brightens the screen and LED over the 10 minutes before. It makes no sound. Touch <span class="name">Deskpet</span> to end it.</p>
       <p class="soft">During quiet hours <span class="name">Deskpet</span> sleeps and the screen goes dark. Set both times the same for no quiet hours.</p>
+      <details id="pets" hidden>
+        <summary>Pets</summary>
+        <ul id="petList" class="list"></ul>
+        <p><button id="newPet">New pet</button></p>
+        <p id="petsNote" class="soft"></p>
+      </details>
     </section>
   </div>
   <button id="peeker" aria-label="Something is peeking out here" hidden><img data-pose="playful" src="pictures/owl/playful.png" width="80" height="80" alt=""></button>

@@ -2,9 +2,11 @@
 #pragma once
 #include "../board.h"
 #include "pages.h"
+#include "scene.h"
 
 namespace pet {
 
+constexpr int CARD_TOP = CARD_ROWS * 4;
 constexpr int BUTTONS = 276;                 // where a pair of buttons sits
 constexpr uint32_t CLOSES_AFTER = 20000;     // pages close themselves after this long without a touch
 
@@ -15,6 +17,7 @@ inline lgfx::LGFXBase& g() { return board::screen(); }
 int wrap(const std::string& text, int width, std::string* lines, int most);
 void button(int x, int y, int w, int h, const char* label);
 void twoButtons(const char* left, const char* right);
+void drawCard(const std::string& text, const char* above, const char* left, const char* right = "Done");   // below the pet
 void tabs(const char* const* names, const int* ends, int count, int open);   // each reaches as far as its end
 void line(const char* text, int y);          // small and centred
 void words(const char* text, int x, int y, uint32_t colour);   // small; ^ is a degree sign

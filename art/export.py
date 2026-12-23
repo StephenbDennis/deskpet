@@ -11,7 +11,7 @@ from pathlib import Path
 
 from creatures import EYES, PROPS, Grid, dizzy, eye, mirrored, note, owl, pale, prop, somersault
 from friends import BACKS, MOODS, PETS, dangling
-from screens import DIGITS, NOTES, blocks, bunting, computer, cookie, cropped, desk_front, hiding_box, back_soon, hourglass, jar, outside, plant, room_bed, room_desk, room_living, room_play, room_workshop, sticky
+from screens import DIGITS, HANDS, NOTES, back_soon, blocks, bunting, computer, cookie, cropped, desk_front, dream, fort, hand, hands_poster, hiding_box, hourglass, jar, made, outside, parcel, plant, room_bed, room_desk, room_living, room_play, room_workshop, sticky
 
 ROOT = Path(__file__).parent.parent
 HEADER = ROOT / "firmware" / "src" / "deskpet_art.h"
@@ -74,6 +74,10 @@ LATER["prop_bunting"] = bunting()
 LATER["prop_box"] = hiding_box()
 LATER["prop_letter"] = prop("letter")
 LATER["prop_backsoon"] = back_soon()
+LATER.update(prop_parcel=parcel(False), prop_parcelopen=parcel(True))
+LATER.update({f"hand_{kind}": hand(kind) for kind in HANDS})
+LATER.update(prop_hands=hands_poster(), prop_dream=dream(), fort_back=fort(False), fort_front=fort(True))
+LATER.update({f"made_{kind}": made(kind) for kind in ("drawing", "tower", "crane")})
 for room, w, h in (("living", 30, 20), ("desk", 46, 21), ("bed", 46, 19)):   # what the windows show; see outside()
     LATER.update({f"{room}_{season}": outside(w, h, season) for season in ("spring", "autumn", "winter")})
     LATER[f"{room}_winternight"] = outside(w, h, "winter", night=True)
@@ -126,7 +130,7 @@ ROOMS = {
 # What the pet does in its small window on the computer: its tricks, being held, and the
 # things it plays with. docs/tricks.js uses these names.
 WEB_POSES = {"tricks/all/body": ("wave", "back", "turned1", "turned2", "turned3", None, "arms"), "tricks/held/body": ("hang1", "hang2", "dizzy1", "dizzy2")}
-WEB_THINGS = {"cookie": cookie(), **{kind: prop(kind) for kind in ("ball", "plane", "cup", "thought", "smoke")},
+WEB_THINGS = {"cookie": cookie(), "parcel": parcel(False), **{kind: prop(kind) for kind in ("ball", "plane", "cup", "thought", "smoke")},
               **{name: PICTURES[f"symbol_{name}"] for name in ("note", "puff", "small_z", "big_z", "heart", "spark", "steam")}}
 
 
