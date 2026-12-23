@@ -41,6 +41,8 @@ class Canvas {
     if (x >= 0 && x < W && y >= 0 && y < H) cells_[y][x] = c;
   }
 
+  uint8_t at(int x, int y) const { return x >= 0 && x < W && y >= 0 && y < H ? cells_[y][x] : 0; }
+
   void draw(const Picture& p, int x, int y) {
     for (int j = 0; j < p.h; j++) {
       if (y + j < 0 || y + j >= H) continue;

@@ -163,7 +163,8 @@ bool remind() {
   reminders.track(t, quiet);
   const Reminder* r = t ? reminders.due(t, quiet) : nullptr;
   knock(r, t);
-  int wanted = r && (card == r->id || finger.pressed || reminders.dueSince(t) >= 60) ? r->id : 0;
+  // The pet acts it out for a minute first, unless it is away and nobody would see.
+  int wanted = r && (card == r->id || finger.pressed || away() || reminders.dueSince(t) >= 60) ? r->id : 0;
   if (!wanted && askedAt) {   // an ignored question disappears
     if (world.now - askedAt < MINUTE) {
       wanted = QUESTION_CARD;

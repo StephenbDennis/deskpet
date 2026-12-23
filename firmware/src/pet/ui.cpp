@@ -59,6 +59,27 @@ void line(const char* text, int y) {
   g().drawString(text, 120, y);
 }
 
+namespace {
+void write(const char* text, int x, int y, uint32_t colour, int ringSize) {
+  g().setTextDatum(textdatum_t::top_left);
+  g().setTextColor(colour);
+  std::string rest = text;
+  for (size_t ring; (ring = rest.find('^')) != std::string::npos; rest = rest.substr(ring + 1)) {   // the font has none
+    std::string part = rest.substr(0, ring);
+    g().drawString(part.c_str(), x, y);
+    x += g().textWidth(part.c_str()) + ringSize + 1;
+    g().drawCircle(x, y + ringSize, ringSize, colour);
+    x += ringSize + 2;
+  }
+  g().drawString(rest.c_str(), x, y);
+}
+}  // namespace
+
+void words(const char* text, int x, int y, uint32_t colour) {
+  g().setFont(&fonts::DejaVu12);
+  write(text, x, y, colour, 2);
+}
+
 void tabs(const char* const* names, const int* ends, int count, int open) {
   constexpr uint32_t REST = 0xE3CFB0;
   g().fillRect(0, 36, 240, 2, REST);
@@ -76,9 +97,7 @@ void tabs(const char* const* names, const int* ends, int count, int open) {
 void title(const char* text) {
   g().fillScreen(PAPER);
   g().setFont(&fonts::DejaVu18);
-  g().setTextDatum(textdatum_t::top_left);
-  g().setTextColor(INK);
-  g().drawString(text, 14, 12);
+  write(text, 14, 12, INK, 3);
 }
 
 }  // namespace pet

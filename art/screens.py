@@ -52,6 +52,69 @@ def window(g, x, y, w, h, weather):
     g.rect(x - 1, y + h, w + 2, 2, rgb("d9bd98"))
 
 
+def outside(w, h, season, night=False):
+    """What the window shows at this time of year, with the bar across its middle. A
+    summer's day and most nights look as they do in window()."""
+    sky = "1f2757" if night else {"spring": "b5e3f5", "autumn": "dfe3d8", "winter": "a9bdd3"}[season]
+    g = Grid(w, h, rgb(sky))
+    if night:   # snow under the moon
+        g.ellipse(w - 9, 7, 4, 4, rgb("fff1c4"))
+        g.ellipse(w - 7, 6, 3.4, 3.4, rgb("1f2757"))
+        for i, j in ((4, 4), (12, 9), (17, 3), (w - 18, 10)):
+            g.px(i, j, rgb("dfe6ff"))
+        g.ellipse(8, h + 4, 14, 8, rgb("a9b6dc"))
+        g.ellipse(w - 6, h + 5, 16, 8, rgb("8f9ccb"))
+        fir(g, 6, h - 13, rgb("35507a"), rgb("dfe6ff"))
+    elif season == "spring":
+        g.ellipse(w - 8, 6, 4, 4, rgb("ffe28a"))
+        cloud(g, w - 18, 8, WHITE)
+        g.ellipse(8, h + 4, 14, 8, rgb("a5df86"))
+        g.ellipse(w - 6, h + 5, 16, 8, rgb("7fcb6c"))
+        for i, j, c in ((3, 3, "f49ac0"), (8, 2, "ffffff"), (13, 2, "f49ac0"), (w - 4, 3, "ffffff"), (w - 9, 2, "f6b93f"), (w - 14, 2, "ffffff")):
+            g.px(i, h - j, rgb(c))
+        g.rows(0, 0, ["kkkkkkkkk_____", "___kk__kkkk___", "____kk____kk__", "_____k________"], {"k": rgb("84553a")})   # a cherry branch
+        for i, j in ((1, 1), (6, 0), (4, 3), (10, 2), (12, 1), (5, 5), (8, 1)):
+            g.rows(i, j, ["_p_", "pwp", "_p_"], {"p": rgb("f49ac0"), "w": rgb("ffe6ef")})
+    elif season == "autumn":
+        g.ellipse(w - 8, 6, 4, 4, rgb("ffd98a"))
+        cloud(g, 2, 2, rgb("f4f1ea"))
+        g.ellipse(8, h + 4, 14, 8, rgb("d9b45a"))
+        g.ellipse(w - 6, h + 5, 16, 8, rgb("c48a3e"))
+        x = w - 11
+        g.rect(x + 3, h - 8, 2, 6, rgb("6b4a33"))
+        g.ellipse(x + 3.5, h - 11, 5, 4, rgb("d9702e"))
+        g.ellipse(x + 2, h - 12, 2.2, 1.6, rgb("f0a63c"))
+        g.ellipse(x + 6, h - 9.5, 1.6, 1.4, rgb("b8472a"))
+        g.rect(4, h - 7, 1, 4, rgb("6b4a33"))
+        g.ellipse(4, h - 9, 3, 2.6, rgb("f0a63c"))
+    else:
+        g.ellipse(w - 8, 6, 3.4, 3.4, rgb("f4ecd2"))
+        cloud(g, 3, 2, rgb("d5dde6"))
+        g.ellipse(8, h + 4, 14, 8, WHITE)
+        g.ellipse(w - 6, h + 5, 16, 8, rgb("dfe8f2"))
+        fir(g, 6, h - 13, rgb("3f8a50"), WHITE)
+    g.rect(w // 2 - 1, 0, 2, h, rgb("f0dcc0"))
+    return g
+
+
+def fir(g, x, y, green, snow):
+    """A small snowy fir tree."""
+    g.rows(x, y, ["___s___", "__sgg__", "__ggg__", "_ssggg_", "_ggggg_", "ssgggss", "ggggggg", "___k___", "___k___"], {"g": green, "s": snow, "k": rgb("6b4a33")})
+
+
+def bunting():
+    """Flags on a string, along the top of the wall."""
+    g = Grid(60, 10)
+    colours = ("e2506f", "f2b84a", "5a8fd6", "62b35c", "f9c4d4")
+    for x in range(60):
+        g.px(x, round(3 - 3 * ((x - 29.5) / 30) ** 2), rgb("7a4a2e"))
+    for i in range(10):
+        x = 1 + i * 6
+        y = round(3 - 3 * ((x + 2 - 29.5) / 30) ** 2) + 1
+        g.rows(x, y, ["fffff", "_fff_", "_fff_", "__f__"], {"f": rgb(colours[i % 5])})
+    return g
+
+
 def floor(g, y, top, plank):
     g.rect(0, y, 60, 80 - y, top)
     for j in range(y + 4, 80, 6):
@@ -59,6 +122,25 @@ def floor(g, y, top, plank):
 
 
 NOTES = ["fff3a8", "bfe8c8", "f9c4d4", "c5dcf7", "fbd9b0"]   # sticky notes, one for each task
+
+
+LETTERS = {"B": ["##_", "#_#", "##_", "#_#", "##_"], "A": ["_#_", "#_#", "###", "#_#", "#_#"], "C": ["_##", "#__", "#__", "#__", "_##"], "K": ["#_#", "#_#", "##_", "#_#", "#_#"],
+           "S": ["_##", "#__", "_#_", "__#", "##_"], "O": ["_#_", "#_#", "#_#", "#_#", "_#_"], "N": ["#__#", "##_#", "#_##", "#__#", "#__#"]}
+
+
+def back_soon():
+    """The sign that stands in for the pet while it is on the computer."""
+    g = Grid(26, 22)
+    for x in (6, 18):
+        g.rect(x, 15, 2, 6, rgb("8f5634"))
+    g.rect(1, 1, 24, 15, rgb("c98a4b"))
+    g.rect(2, 2, 22, 13, rgb("fff6e0"))
+    for word, x, y in (("BACK", 6, 3), ("SOON", 5, 9)):
+        for letter in word:
+            g.rows(x, y, LETTERS[letter], {"#": rgb("7a4a2e")})
+            x += len(LETTERS[letter][0]) + 1
+    g.outline(INK)
+    return g
 
 
 def sticky(i):
@@ -78,13 +160,17 @@ def room_living(weather):
     floor(g, 58, rgb("b87648"), rgb("9c6039"))
     g.ellipse(24, 66, 23, 5, rgb("5f8fae"))
     g.ellipse(24, 66, 18, 3.4, rgb("86b3cd"))
+    g.paste(plant(), 0, 0)
+    return g
+
+
+def plant():
     plant = Grid(60, 80)
     plant.rows(46, 38, ["____l____", "_l__l__l_", "_ll_l_ll_", "__lllll__", "ll_lll_ll", "_lllllll_", "___lll___"], {"l": rgb("62b35c")})
     plant.rows(46, 45, ["ppppppppp", "ppppppppp", "_ppppppp_", "_ppppppp_", "_ppppppp_", "__ppppp__"], {"p": rgb("d9784f")})
     plant.rect(47, 51, 7, 9, rgb("8f5634"))
     plant.outline(INK)
-    g.paste(plant, 0, 0)
-    return g
+    return plant
 
 
 def screen_living():
@@ -160,11 +246,24 @@ def room_play():
         for x in range((y // 10 % 2) * 5, 60, 10):
             g.rect(x + 2, y + 3, 2, 2, rgb("a5ddd2"))
     floor(g, 62, rgb("f2c879"), rgb("dcae5c"))
+    g.paste(blocks(), 0, 0)
+    return g
+
+
+def blocks():
     toys = Grid(60, 80)
     toys.rect(48, 60, 8, 8, rgb("5a8fd6"))
     toys.rect(50, 52, 8, 8, rgb("f0b13c"))
     toys.outline(INK)
-    g.paste(toys, 0, 0)
+    return toys
+
+
+def hiding_box():
+    """Tap it to play hide and seek."""
+    g = Grid(15, 12)
+    g.rows(1, 1, ["ll_________ll", "_lll_____lll_", "ccccccccccccc", "cccccqqqccccc", "ccccqcccqcccc", "ccccccccqcccc", "ccccccqqccccc", "ccccccccccccc", "ccccccqcccccc", "ddddddddddddd"],
+           {"c": rgb("d9a86a"), "l": rgb("e8c08a"), "d": rgb("b8854a"), "q": rgb("5c3827")})
+    g.outline(INK)
     return g
 
 
@@ -232,7 +331,15 @@ def room_workshop():
     t.rect(41, 5, 16, 19, rgb("574f82"))
     for i, c in enumerate(("e2506f", "f0b13c", "62b35c", "5a8fd6", "f9c4d4", "fff1c4")):
         t.rect(43 + i % 2 * 7, 7 + i // 2 * 6, 5, 4, rgb(c))
-    # a computer on a stool
+    t.outline(INK)
+    g.paste(t, 0, 0)
+    g.paste(computer(), 0, 0)
+    return g
+
+
+def computer():
+    """On a stool."""
+    t = Grid(60, 80)
     t.rect(41, 43, 18, 13, rgb("4a4a5c"))
     t.rect(43, 45, 14, 9, rgb("a9dcf5"))
     t.rows(47, 46, ["k____", "kk___", "kkk__", "kkkk_", "kkkkk", "kk___"], {"k": INK})
@@ -242,8 +349,16 @@ def room_workshop():
     t.rect(43, 62, 2, 8, rgb("8f5634"))
     t.rect(55, 62, 2, 8, rgb("8f5634"))
     t.outline(INK)
-    g.paste(t, 0, 0)
-    return g
+    return t
+
+
+def cropped(g):
+    """The drawn part, and where its corner is."""
+    x, y, right, bottom = g.img.getbbox()
+    small = Grid(right - x, bottom - y)
+    small.img.paste(g.img.crop((x, y, right, bottom)))
+    small.p = small.img.load()
+    return small, x, y
 
 
 def screen_workshop():
@@ -254,7 +369,7 @@ def screen_workshop():
 
 
 def room_bed(light="night", lamp=True):
-    """The bedroom without pet or the clock. light is "night", "lamp" or "day"."""
+    """The bedroom without the pet or the clock. light is "night", "lamp" or "day"."""
     wall, stripe, top, plank, rail = {
         "night": ("2f2d55", "343261", "4a3a55", "3e3049", "8c7f92"),
         "lamp": ("4b4068", "544871", "5f4a5e", "523f52", "b39f9c"),

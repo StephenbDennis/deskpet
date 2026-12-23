@@ -6,10 +6,10 @@
 namespace sim {
 
 struct Step {
-  enum Kind { Tap, Hold, Stroke, Rub, Drag, Carry, Circle, Boot, Wait, Skip, Shot, Light, Command, Pairing, Computer, Card, Caps } kind;
+  enum Kind { Tap, Hold, Stroke, Rub, Drag, Carry, Circle, Boot, Wait, Skip, Shot, Light, Command, Pairing, Computer, Card, Caps, Wifi } kind;
   int x = 0, y = 0;     // x is also the sensor reading, the pairing code, or whether a computer or card is there
   int ms = 0;
-  std::string name;     // picture name, or the text of a message
+  std::string name;     // picture name, the text of a message, or what a web service answers
   int x2 = 0, y2 = 0;   // where a Drag or Carry ends
 };
 
@@ -46,6 +46,8 @@ struct Pc {   // what the pet's mouse and keys have done to the pretend computer
 const Pc& pc();
 void failSends(int n);        // Bluetooth has no room for the next n reports; call after start()
 void onStep(void (*f)(size_t step));   // called as each step begins, until the next start()
+bool everTold(const std::string& message);   // whether the web page got exactly this
+bool everToldAbout(const std::string& text);   // or anything with this in it
 std::string savedText(const std::string& key);
 
 }  // namespace sim

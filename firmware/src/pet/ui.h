@@ -17,8 +17,9 @@ void button(int x, int y, int w, int h, const char* label);
 void twoButtons(const char* left, const char* right);
 void tabs(const char* const* names, const int* ends, int count, int open);   // each reaches as far as its end
 void line(const char* text, int y);          // small and centred
+void words(const char* text, int x, int y, uint32_t colour);   // small; ^ is a degree sign
 std::string named(const char* rest, const char* otherwise);   // a small line that starts with the name, if it fits
-void title(const char* text);                // on an empty page
+void title(const char* text);                // on an empty page, also with ^
 
 // Waits for the next touch. Returns false when the page should close by itself.
 class PageWait {

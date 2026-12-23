@@ -47,6 +47,7 @@ socket.onmessage = ({ data }) => {
   const m = JSON.parse(data);
   if (m.id) return waiting.get(m.id)(m), waiting.delete(m.id);
   if (m.method === "Runtime.bindingCalled") onPacket(m.params.payload);
+  if (m.method === "Fetch.requestPaused") answerSearch(m.params);
   if (m.method === "Runtime.exceptionThrown") complaints.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
   if (m.method === "Log.entryAdded" && m.params.entry.level === "error") complaints.push(`${m.params.entry.text} ${m.params.entry.url ?? ""}`);
 };
@@ -63,9 +64,28 @@ const until = async (code, seconds = 6) => {
   for (let i = 0; i < seconds * 20; i++, await wait(50)) if (await run(code).catch(() => false)) return true;
   return false;
 };
+const logs = async (text, seconds = 6) => {   // whether the pet says this in its log, soon
+  for (let i = 0; i < seconds * 20 && !petLog.includes(text); i++) await wait(50);
+  return petLog.includes(text);
+};
 const shoot = async (name) => writeFileSync(join(SHOTS, `${name}.png`), Buffer.from((await call("Page.captureScreenshot")).data, "base64"));
 for (const domain of ["Page", "Runtime", "Log"]) await call(`${domain}.enable`);
 await call("Runtime.addBinding", { name: "toPet" });
+
+// The town search never leaves this computer: the browser asks here instead.
+const TOWNS = [
+  { name: "London", admin1: "England", country: "United Kingdom", latitude: 51.50853, longitude: -0.12574 },
+  { name: "London", admin1: "Ontario", country: "Canada", latitude: 42.98339, longitude: -81.23304 },
+  { name: "Zürich", admin1: "Zurich", country: "Switzerland", latitude: 47.36667, longitude: 8.55 },
+];
+const searches = [];
+const answerSearch = ({ requestId, request }) => {
+  searches.push(request);
+  const wanted = new URL(request.url).searchParams.get("name").toLowerCase();
+  const results = TOWNS.filter((t) => t.name.toLowerCase() === wanted);
+  call("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "Access-Control-Allow-Origin", value: "*" }, { name: "Content-Type", value: "application/json" }], body: Buffer.from(JSON.stringify(results.length ? { results } : {})).toString("base64") });
+};
+await call("Fetch.enable", { patterns: [{ urlPattern: "https://*" }] });
 
 // The pretend radio and cable, inside the page.
 const RADIO = `(() => {
@@ -218,22 +238,29 @@ try {
   expect((await text("together")).includes("9 days together. All that play has made Deskpet cheeky"), "the page shows how the pet has grown");
   expect((await run("[...document.querySelectorAll('#gifts li')].map((e) => e.textContent).join()")) === "Twirl,Star ball,Scarf", "and what the pet has learned, without giving away the rest");
   expect((await text("next")).includes("Something new within 2 days"), "with no pressure about what comes next");
-  expect((await run("[...document.getElementById('wearing').options].map((o) => o.text).join()")) === "Nothing,Scarf", "only unlocked outfits are offered");
+  expect((await run("[...document.getElementById('wearing').options].map((o) => o.text).join()")) === "Nothing,Scarf,Whatever suits the season", "only unlocked outfits are offered");
   await type("wearing", "1");
   expect(await until("pet.growth.wearing === 1 && document.getElementById('wearing').value === '1'"), "an outfit can be picked");
   await run("change({ wear: 3 })");
   expect(await until("document.getElementById('problem').textContent.includes('unlocked yet')"), "but not one that isn't unlocked");
   await run("problem('')");
   expect((await run("pet.name")) === "" && !(await run("document.getElementById('naming').hidden")) && (await run("document.getElementById('rename').hidden")), "a pet without a name asks for one, and is Deskpet until then");
+  const looks = (kind, where) => `(() => { const all = [...document.querySelectorAll("${where} .animals button")]; return pet.animal === "${kind}" && all.length === 3 && all.every((b) => b.firstElementChild.naturalWidth === 40 && (b.value === "${kind}") === (b.getAttribute("aria-pressed") === "true"))
+    && ["portrait", "chaser"].every((id) => document.getElementById(id).src.includes("/pictures/${kind}/") && document.getElementById(id).naturalWidth === 40) && document.querySelector("#peeker img").src.includes("/${kind}/") && document.getElementById("portrait").alt.includes("${kind}"); })()`;
+  expect(await until(looks("owl", "#naming")), "it starts as an owl, and can be something else");
+  await run("document.querySelector('#naming button[value=fox]').click()");
+  expect((await until(looks("fox", "#naming"))) && petLog.includes("animal: fox"), "one click makes it a fox, here and on its own screen");
   await run("scrollTo(0, 0)");
   await shoot("10-naming");
-  await run("document.getElementById('firstName').value = '日本'; document.querySelector('#naming button').click()");
+  await run("document.getElementById('firstName').value = '日本'; document.querySelector('#firstNaming button').click()");
   expect(await until("document.getElementById('problem').textContent.includes('different name')"), "a name its screen can't show is turned down kindly");
-  await run("document.getElementById('firstName').value = '  Zoë  $& \"<b>'; document.querySelector('#naming button').click()");
+  await run("document.getElementById('firstName').value = '  Zoë  $& \"<b>'; document.querySelector('#firstNaming button').click()");
   expect(await until("pet.name === 'Zoe $& \"<b>' && document.querySelector('h1').textContent === pet.name && document.getElementById('status').textContent === pet.name + ' is happy'") && (await run("document.querySelectorAll('h1 b').length")) === 0, "odd characters in a name do no harm");
   expect(await run("document.getElementById('naming').hidden && !document.getElementById('rename').hidden && document.title === pet.name"), "a named pet can be renamed instead");
   await run("document.getElementById('newName').value = 'Pip'; document.querySelector('#rename button').click()");
   expect(await until("pet.name === 'Pip' && document.getElementById('together').textContent.includes('made Pip cheeky') && ![...document.querySelectorAll('.name')].some((e) => e.textContent !== 'Pip')"), "and the new name is used everywhere");
+  await run("document.querySelector('#growth button[value=dragon]').click()");
+  expect((await until(looks("dragon", "#growth"))) && (await run("pet.name === 'Pip' && pet.growth.days === 9 && pet.growth.wearing === 1")), "it can change later, and keeps its name, clothes and days");
   await run("document.getElementById('growth').scrollIntoView()");
   await shoot("11-named");
   await type("forward", "1");
@@ -244,6 +271,17 @@ try {
   expect(await run("pet.set.signs === true && document.getElementById('signs').checked"), "the signs start switched on");
   await click("signs");
   expect(await until("pet.set.signs === false && !document.getElementById('signs').checked"), "and can be switched off");
+  expect(await until("pet.set.south === false && document.getElementById('south').value === '0'"), "the page tells the pet which half of the world it is in");
+  await type("south", "1");
+  expect(await until("pet.set.south === true"), "and that can be changed");
+  expect(await run("document.getElementById('birthDay').disabled && document.getElementById('birthMonth').options.length === 13"), "a birthday is up to you");
+  await type("birthMonth", "2");
+  await type("birthDay", "31");
+  expect(await until("pet.set.birthday === 229 && document.getElementById('birthDay').value === '29'"), "a birthday can be set, and is always a real date");
+  await run("document.getElementById('yearly').scrollIntoView({ block: 'center' })");
+  await shoot("12-birthday");
+  await type("birthMonth", "0");
+  expect(await until("pet.set.birthday === 0"), "and cleared");
   await type("focusFor", "45");
   await run("document.querySelector('#startFocus button').click()");
   expect(await until("pet.focus > 2600 && document.getElementById('status').textContent === 'Pip is concentrating' && document.getElementById('focusing').textContent.includes('until')"), "a focus session can be started");
@@ -252,6 +290,170 @@ try {
   await shoot("9-focus");
   await click("endFocus");
   expect(await until("pet.focus === 0 && !document.getElementById('startFocus').hidden"), "and ended early");
+
+  await run("scrollTo(0, 0)");
+  expect(await run("document.getElementById('peeker').hidden && !document.getElementById('play').hidden"), "nobody peeks out before hide and seek");
+  pet.stdin.write("time 14:20\nroom 3\n!skip 3\n");
+  let hid = false;
+  for (let i = 0; i < 25 && !hid; i++) {   // it picks the page about one time in three
+    pet.stdin.write("!tap 210 296\n");
+    await until("pet.hiding > 0", 4);
+    hid = await until("pet.hiding === 2 && !document.getElementById('peeker').hidden", 0.4) && petLog.includes("hides on the web page");
+    if (!hid) pet.stdin.write("!skip 100\n");
+    if (!hid) await until("pet.hiding === 0", 4);
+  }
+  expect(hid, "in hide and seek, it sometimes hides on the page");
+  expect((await text("status")).startsWith("Pip is hiding") && (await run("getComputedStyle(document.getElementById('portrait')).visibility")) === "hidden", "and the page says to look for it");
+  await run("document.getElementById('peeker').scrollIntoView({ block: 'center' })");
+  await shoot("13-peeking");
+  const seen = `(() => { const r = document.getElementById('peeker').getBoundingClientRect(); return document.elementFromPoint(r.left + 14, r.top + 12)?.closest('#peeker') !== null && document.elementFromPoint(r.left + 40, r.top + 60)?.closest('#peeker') === null; })()`;
+  await run("document.getElementById('peeker').style.animation = 'none'");
+  expect(await run(seen), "only its ears can be seen, and they can be clicked");
+  const ears = await run("(() => { const r = document.getElementById('peeker').getBoundingClientRect(); return { x: r.left + 14, y: r.top + 12 }; })()");
+  for (const type of ["mousePressed", "mouseReleased"]) await call("Input.dispatchMouseEvent", { type, ...ears, button: "left", clickCount: 1 });
+  expect(await until("pet.hiding === 0 && document.getElementById('peeker').hidden") && petLog.includes("found after"), "a click finds it");
+
+  const hunt = (still) => run(`(() => {   // plays a whole game without waiting for it
+    const h = new Hunter(560, 260), at = (a) => ({ x: 280 + 250 * Math.cos(a), y: 130 + 110 * Math.sin(a) });
+    const gap = (a) => Math.hypot(at(a).x - h.x, at(a).y - h.y);
+    let angle = 0, way = 1, spot = at(0), decided = 0;
+    for (let i = 0; i < 60 * 300; i++) {
+      if (!${still} && i > decided) decided = i + 15, way = gap(angle + 0.4) > gap(angle - 0.4) ? 1 : -1;   // four times a second, as a person might
+      if (!${still} && gap(angle) < 220) angle += way * 0.03;
+      spot = at(angle);
+      if (h.step(1 / 60, spot)) return h.time;
+      if (h.x < 40 || h.x > 520 || h.y < 40 || h.y > 220) return -1;
+    }
+    return 300;
+  })()`);
+  const times = { still: [], moving: [] };
+  for (let i = 0; i < 20; i++) times.still.push(await hunt(true)), times.moving.push(await hunt(false));
+  const middle = (list) => list.sort((a, b) => a - b)[10];
+  console.log(`  cursor tag lasts ${middle(times.still).toFixed(1)} s standing still, and ${middle(times.moving).toFixed(1)} s running in circles`);
+  expect(times.still.every((t) => t > 1 && t < 12) && times.moving.every((t) => t > 0 && t < 300) && middle(times.moving) > middle(times.still) * 1.5, "cursor tag always ends, and lasts longer if you run");
+  await run("document.getElementById('play').scrollIntoView()");
+  const field = await run("(() => { const r = document.getElementById('field').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()");
+  const move = (x, y) => call("Input.dispatchMouseEvent", { type: "mouseMoved", x: field.x + x, y: field.y + y });
+  await until("!document.getElementById('startTag').disabled");
+  for (const type of ["mousePressed", "mouseReleased"]) await call("Input.dispatchMouseEvent", { type, x: field.x + field.width / 2, y: field.y + field.height / 2, button: "left", clickCount: 1 });
+  expect(await until("tag !== null && document.getElementById('startTag').hidden"), "cursor tag starts");
+  await move(field.width - 40, 60);
+  await wait(900);
+  await shoot("14-cursor-tag");
+  await move(-30, -30);
+  expect(await until("document.getElementById('tagResult').textContent.includes('Come back')"), "it waits when the cursor leaves");
+  await move(field.width - 60, 200);
+  expect(await until("tag === null && document.getElementById('tagResult').textContent.startsWith('Caught after')", 15) && (await logs("cursor tag, ")), "and catches a cursor that stands still");
+  await run("pet.tag = 0, send({ hello: 1 })");   // so that what comes next is from the pet
+  expect(await until("pet.tag > 0 && document.getElementById('tagResult').textContent.includes('Your best is')"), "the pet remembers the best time");
+  await shoot("15-caught");
+
+  expect((await run("pet.letters")) === 0 && (await run("document.getElementById('received').hidden")), "no doodles at first");
+  await click("sendDoodle");
+  expect((await text("problem")).includes("nothing on the paper"), "an empty paper isn't sent");
+  await run("document.getElementById('pad').scrollIntoView({ block: 'center' })");
+  const paper = await run("(() => { const r = document.getElementById('pad').getBoundingClientRect(); return { x: r.x, y: r.y, size: r.width }; })()");
+  const pen = (type, x, y) => call("Input.dispatchMouseEvent", { type, x: paper.x + (x + 0.5) * paper.size / 40, y: paper.y + (y + 0.5) * paper.size / 40, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+  const draw = async (colourIndex, points) => {
+    await run(`document.querySelectorAll('.swatch')[${colourIndex}].click()`);
+    await pen("mousePressed", ...points[0]);
+    for (const p of points.slice(1)) await pen("mouseMoved", ...p);
+    await pen("mouseReleased", ...points[points.length - 1]);
+  };
+  await draw(1, [[20, 34], [6, 18], [8, 10], [14, 8], [20, 14], [26, 8], [32, 10], [34, 18], [20, 34]]);   // a heart
+  await draw(5, [[4, 38], [36, 38]]);
+  expect((await run("drawing.filter((c) => c === 6).length")) === 33 && (await run("drawing[34 * 40 + 20]")) === 2, "a drag leaves a line without gaps, in the colour chosen");
+  await draw(7, [[20, 38]]);
+  expect((await run("drawing.filter((c) => c === 6).length")) === 30, "and the rubber rubs out");
+  const sent = await run("packed(drawing)");
+  await shoot("16-doodle");
+  await click("sendDoodle");
+  expect(await until("pet.letters === 1 && drawing.every((c) => !c) && document.getElementById('lettersWaiting').textContent.includes('is holding a doodle')"), "a doodle can be sent");
+  expect(await until("pet.mood === 'excited'"), "and the pet is thrilled");
+  await run("world.longest = 0");
+  pet.stdin.write("!skip 60\nroom 1\n!skip 5\n!tap 116 200\n!skip 1\n!shot h9-from-the-page\n");
+  expect(await until("pet.letters === 0") && petLog.includes("a doodle comes out, 0 left"), "opening it on the pet shows on the page");
+  pet.stdin.write("!tap 180 294\n!skip 2\nroom 2\n!skip 3\n!tap 100 224\n!skip 1\n!drag 30 30 200 200\n!tap 200 298\n!skip 3\n");
+  expect(await until("!document.getElementById('received').hidden", 8), "and a doodle drawn on the pet arrives on the page");
+  expect((await run("(() => { const d = document.getElementById('fromPet').getContext('2d').getImageData(0, 0, 40, 40).data; const at = (x, y) => d[(y * 40 + x) * 4]; return at(5, 5) === 0x3a && at(20, 20) === 0x3a && at(5, 30) === 0xfd; })()")), "just as it was drawn");
+  await run("document.getElementById('received').scrollIntoView({ block: 'end' })");
+  await shoot("17-received");
+  expect(sent.length === 800 && (await run(`JSON.stringify([...unpacked(packed(unpacked(${JSON.stringify(sent)})))]) === JSON.stringify([...unpacked(${JSON.stringify(sent)})])`)), "packing loses nothing");
+
+  // Weather
+  await run("window.shownWeather = () => document.getElementById('weatherNow').textContent, null");
+  expect((await run("shownWeather()")).includes("Give Pip your Wi-Fi and a town") && (await run("document.getElementById('weatherButtons').hidden")) && !searches.length, "the weather waits for a network and a town");
+  const save = () => run("document.querySelector('#weatherForm button').click()");
+  await run("document.getElementById('network').value = 'Home & Garden'; document.getElementById('password').value = 'correct horse'; document.getElementById('town').value = 'London'");
+  await save();
+  expect(await until("!document.getElementById('towns').hidden && document.getElementById('towns').options.length === 2 && document.getElementById('problem').textContent.includes('Pick yours')"), "a town that exists twice has to be picked");
+  await run("document.getElementById('weather').scrollIntoView()");
+  await shoot("18-weather-form");
+  const seconds = await run("localSeconds()"), hour = Math.floor(seconds / 3600) * 3600, midnight = Math.floor(seconds / 86400) * 86400;
+  const forecast = { utc_offset_seconds: 0, hourly: { time: Array.from({ length: 12 }, (_, i) => hour + i * 3600), temperature_2m: Array(12).fill(-3.6), weather_code: Array(12).fill(73) }, daily: { time: [midnight, midnight + 86400], weather_code: [73, 3], temperature_2m_max: [0, 4], temperature_2m_min: [-6, 1], precipitation_probability_max: [70, 5] } };
+  pet.stdin.write(`!wifi 4\n`);
+  await run("document.getElementById('towns').value = '1'; document.getElementById('towns').onchange()");
+  await save();
+  expect(await until("pet.weather.network === 'Home & Garden' && pet.weather.place === 'London, Ontario, Canada' && document.getElementById('password').value === ''"), "then it all reaches the pet, and the password leaves the page");
+  expect(await until("shownWeather().includes('password was refused')", 12), "a wrong password is explained");
+  expect(petLog.includes("latitude=43.0&longitude=-81.2") && !petLog.includes("correct horse") && !(await run("JSON.stringify(pet)")).includes("horse"), "the pet asks for roughly the right place, and never repeats the password");
+  pet.stdin.write(`{"time":${seconds}}\n!wifi 2 ${JSON.stringify(forecast)}\n`);
+  await run("document.getElementById('degrees').value = '0'; document.getElementById('degrees').onchange(); document.getElementById('password').value = 'correct horse'; pet = { ...pet, weather: { ...pet.weather, fahrenheit: true } }; show()");   // an older report arrives just then
+  await save();
+  expect(await until("shownWeather().startsWith('Snow, -4°C in London, Ontario, Canada. Checked at ')", 12), "and the right one brings the weather");
+  await shoot("19-weather");
+  await run("document.getElementById('degrees').value = '1'; document.getElementById('degrees').onchange()");
+  expect(await until("shownWeather().startsWith('Snow, 26°F')"), "in Fahrenheit too");
+  await run("document.getElementById('town').value = 'zürich'; document.getElementById('town').oninput()");
+  await save();
+  expect(await until("pet.weather.place === 'Zurich, Switzerland'"), "a town that exists once needs no picking");
+  await run("document.getElementById('town').value = 'Nowhere at all'; document.getElementById('town').oninput()");
+  await click("findTown");
+  expect(await until("document.getElementById('problem').textContent.includes('No town by that name')"), "one that doesn't exist says so");
+  expect(searches.length === 3 && searches.every((s) => s.url.startsWith("https://geocoding-api.open-meteo.com/v1/search?name=") && !s.headers.Referer && !s.headers.Cookie && !s.url.includes("horse")), "only the town's name is sent out");
+  expect((await run("fetch('https://example.com/').then(() => 'sent', () => 'blocked')")) === "blocked" && searches.length === 3, "and the page can't reach anywhere else");
+  complaints.splice(0, complaints.length, ...complaints.filter((c) => !c.includes("https://example.com")));
+  await click("forgetWeather");
+  expect(await until("pet.weather.network === '' && pet.weather.place === '' && document.getElementById('network').value === ''"), "all of it can be forgotten");
+  await run("problem('')");
+
+  // On the computer
+  expect(!(await run("document.getElementById('hop').hidden")) && (await run("document.getElementById('nest').hidden")), "the pet can be asked over");
+  await run("document.getElementById('hop').scrollIntoView({ block: 'center' })");
+  await run("startHop()");
+  expect(await until("nest && pet.hop === 1 && !$('visitor').hidden && $('visitor').firstElementChild.naturalWidth === 40") && petLog.includes("hops to the computer"), "it hops to a small window of its own");
+  expect(await run("nest.window !== window && $('visitor').ownerDocument === nest.window.document && document.getElementById('visitor') === null && !document.getElementById('endHop').hidden"), "which floats apart from the page");
+  // The browser can't photograph that window, so its insides are shown on the page for a moment.
+  const portrait = async (name) => {
+    await run("window.copy = $('nest').cloneNode(true), copy.style.cssText = 'position:fixed;inset:auto;left:20px;top:20px;width:260px;height:280px;z-index:9;border:2px solid #3a261c', document.body.append(copy), copy.querySelector('canvas').getContext('2d').drawImage($('sketches'), 0, 0)");
+    await wait(200);
+    await shoot(name);
+    await run("copy.remove()");
+  };
+  await run("for (let i = 0; i < 3; i++) sketch(), nest.sketches.at(-1).cells = 101; redraw()");
+  expect((await run("new Set(nest.sketches.map((s) => s.shelf)).size")) === 3, "its drawings don't cover each other");
+  await portrait("20-hop");
+  await run("sketch(), nest.sketches.at(-1).cells = 101, redraw()");
+  expect((await run("nest.sketches.length")) === 3, "the oldest makes room for a new one");
+  const spot = "const s = nest.sketches[0], b = $('sketches').getBoundingClientRect();";
+  await run(`(() => { ${spot} $('sketches').dispatchEvent(new nest.window.MouseEvent('click', { clientX: b.left + ((s.x + 4) / 52) * b.width, clientY: b.top + ((s.y + 4) / 56) * b.height })); })()`);
+  expect((await run("nest.sketches.length")) === 2 && (await until("pet.mood === 'happy' && $('visitor').firstElementChild.src.endsWith('happy.png')")), "finding one takes it down, and pleases the pet");
+  expect(await run("SKETCHES.every((s) => s.rows.every((r) => r.length === 9 && [...r].every((c) => c === '_' || s[c])))"), "every drawing is in order");
+  await run("pet.reminders.forEach((r) => change({ remove: r.id }))");   // whatever is due by now
+  await until("pet.reminders.length === 0");
+  await run("change({ add: { text: 'Stretch', at: localSeconds() + 60, repeat: 0, important: true } })");
+  await until("pet.reminders.some((r) => r.text === 'Stretch')");
+  pet.stdin.write(`{"time":${await run("localSeconds()")}}\n!skip 70\n`);
+  expect(await until("pet.hop === 2 && $('visitor').hidden && $('nestNote').textContent === 'Pip went home to tell you: Stretch'", 9), "for a reminder it goes home, and the window says which");
+  await portrait("21-reminder");
+  pet.stdin.write("!tap 180 295\n");
+  expect(await until("pet.hop === 1 && !$('visitor').hidden && $('nestNote').textContent === ''", 9), "and it comes back once that is done");
+  await run("$('visitor').click(); window.floating = nest.window; pet = { ...pet, hop: 0 }; showHop()");
+  expect(await until("nest === null && floating.closed && document.getElementById('nest').hidden && document.getElementById('nest').parentNode === document.body") && (await until("pet.hop === 0 && !document.getElementById('startHop').hidden")), "called home on its own screen, the window closes");
+  await run("startHop()");
+  await until("nest && pet.hop === 1");
+  await click("endHop");
+  expect(await until("nest === null && pet.hop === 0") && petLog.includes("the window closed"), "it can be sent home and asked over again");
 
   const before = await run("world.connects");
   await run("world.reach = false; world.drop()");
@@ -262,19 +464,22 @@ try {
   expect((await run("world.connects")) === before + 1, "with a single connection");
   for (let i = 0; i < 25; i++) await run(`change({ add: { text: "Number ${i} with some words to make it long enough", at: localSeconds() + 9000 + ${i}, repeat: 0 } })`);
   expect(await until("document.getElementById('problem').textContent.includes('20 reminders') && pet.reminders.length === 20"), "a full list says so");
-  await run("window.kept = pet; pet = { ...pet, tasks: undefined, treats: undefined, growth: undefined, set: { ...pet.set, alarm: undefined, forward: undefined, volume: undefined, signs: undefined }, focus: undefined, name: undefined }; show()");
-  expect((await run("document.getElementById('today').hidden && document.getElementById('growth').hidden && document.getElementById('forwardLabel').hidden && document.getElementById('volumeLabel').hidden")) && !(await run("document.getElementById('alarmOn').checked")), "an older the pet still works with the page");
+  await run("window.kept = pet; pet = { ...pet, tasks: undefined, treats: undefined, growth: undefined, set: { ...pet.set, alarm: undefined, forward: undefined, volume: undefined, signs: undefined, birthday: undefined, south: undefined }, focus: undefined, name: undefined, hiding: undefined, tag: undefined, letters: undefined, weather: undefined, hop: undefined, animal: undefined }; show()");
+  expect((await run("document.getElementById('today').hidden && document.getElementById('growth').hidden && document.getElementById('forwardLabel').hidden && document.getElementById('yearly').hidden && document.getElementById('play').hidden && document.getElementById('doodles').hidden && document.getElementById('weather').hidden && document.getElementById('hop').hidden && document.getElementById('volumeLabel').hidden && [...document.querySelectorAll('.animals')].every((e) => e.hidden)")) && !(await run("document.getElementById('alarmOn').checked")), "an older pet still works with the page");
   await run("pet = kept; show()");
   await click("disconnect");
   await wait(1500);
   expect(!(await run(on)) && (await text("status")) === "Not connected", "disconnect stays disconnected");
 
   await fresh();
+  expect(await until("document.getElementById('portrait').src.endsWith('/dragon/asleep.png') && document.getElementById('portrait').naturalWidth === 40"), "next time, the page remembers which animal lives here");
+  await shoot("22-dragon-asleep");
   pet.stdin.write('{"add":{"te');
   await wait(200);
   await click("connect");
   expect(await until(on), "a message cut off by closing an earlier page doesn't stop the next one");
   expect(await run("document.getElementById('problem').hidden"), "or show up as a problem");
+  expect(await until("document.getElementById('portrait').src.endsWith('/owl/content.png')"), "and it shows the pet it finds, if that is another one");
 
   await fresh();
   await click("cable");

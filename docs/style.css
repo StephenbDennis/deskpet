@@ -8,7 +8,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
-main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+main { position: relative; isolation: isolate; max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
 header { display: flex; gap: 20px; align-items: center; }
 #portrait { image-rendering: pixelated; flex: none; }
 h1 { margin: 0; font-size: 2rem; line-height: 1.2; }
@@ -38,11 +38,17 @@ form, .settings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14p
 .short { grid-template-columns: 1fr auto; }
 .short button { grid-column: auto; height: 44px; }
 .short label:only-child { grid-column: 1 / -1; }
+.animals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+.animals button { display: grid; justify-items: center; gap: 4px; padding: 12px 6px 10px; border: 2px solid var(--line); }
+.animals button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.animals img { image-rendering: pixelated; }
 .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; padding: 0; }
 .chips li { padding: 4px 12px; border: 1px solid var(--line, #ecd9bd); border-radius: 999px; }
 .list .check { flex: 1; font-size: 1rem; overflow-wrap: anywhere; }
 .list .done { color: var(--soft); text-decoration: line-through; }
 .settings { grid-template-columns: repeat(2, 1fr); margin-top: 0; }
+.settings.later { margin-top: 18px; }
+.settings.later label:first-child { grid-column: auto; }
 .settings label:first-child, .wide, form .check, form button { grid-column: 1 / -1; }
 form button { justify-self: start; }
 label { display: block; font-size: 0.92rem; }
@@ -56,3 +62,39 @@ input[type=range] { padding: 0; border: 0; background: none; accent-color: var(-
   #portrait { width: 120px; height: 120px; }
 }
 #endFocus { margin-top: 12px; }
+
+/* The games */
+#portrait.gone { visibility: hidden; }
+#peeker { position: absolute; z-index: -1; width: 80px; height: 80px; padding: 0; border: 0; background: none; animation: peek 5s infinite; }
+#connected { pointer-events: none; }   /* so that the gaps between its cards let a click through to the pet */
+#connected > * { pointer-events: auto; }
+#peeker img, #chaser { image-rendering: pixelated; }
+@keyframes peek { 0%, 70%, 100% { transform: none; } 76%, 94% { transform: translateY(-20px); } }
+#field { position: relative; height: 260px; margin: 12px 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+#field.on { cursor: crosshair; touch-action: none; }
+#chaser { position: absolute; left: 0; top: 0; pointer-events: none; transform: translate(0, 90px); }
+#startTag { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+
+/* Doodles */
+#pad, #fromPet { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 12px; image-rendering: pixelated; }
+#pad { max-width: 400px; margin: 12px 0; cursor: crosshair; touch-action: none; }
+#fromPet { max-width: 200px; }
+#received { margin: 20px 0 0; }
+#received figcaption { margin-top: 8px; }
+#swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 40px; height: 40px; padding: 0; border: 2px solid var(--line); }
+.swatch[aria-pressed=true] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+
+/* Weather */
+#weatherForm { grid-template-columns: 1fr 1fr; }
+#weatherForm + .soft { margin-top: 16px; }
+
+/* The small window on the computer */
+#nest { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#f3cfa8 0 78%, #b5744a 78%); color: #3a261c; }
+#sketches { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 52 / 56; image-rendering: pixelated; }
+#nestNote { position: absolute; left: 16px; right: 16px; top: 50%; margin: 0; text-align: center; pointer-events: none; }
+#visitor { position: absolute; left: 0; bottom: 6px; width: 120px; height: 120px; padding: 0; border: 0; background: none; }
+#visitor img { display: block; image-rendering: pixelated; }
+#visitor.left img { transform: scaleX(-1); }
+#visitor.bounce { animation: bounce 0.5s ease-out; }
+@keyframes bounce { 0%, 100% { translate: 0 0; } 45% { translate: 0 -26px; } }

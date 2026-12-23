@@ -11,6 +11,8 @@ struct Settings {
   int quietFrom = 22 * 60 + 30, quietTo = 7 * 60;
   int alarm = -1;         // sunrise alarm, in minutes since midnight, or -1 for none
   bool signs = true;      // a sign after 3 hours at the computer, and at bedtime
+  int half = -1;          // of the world, for the seasons: 0 north, 1 south, or -1 until the web page says
+  int birthday = 0;       // month * 100 + day, or 0
   int forward = 0;        // what the pet starts unasked: nothing, a wave now and then, or invitations to play
 };
 
@@ -31,4 +33,5 @@ int screenLevel(const World& w, const MoodEngine& e, const Settings& s, uint32_t
 
 Colour ledColour(const World& w, const MoodEngine& e, const Settings& s);
 Colour controlColour(const World& w, const MoodEngine& e, const Settings& s);    // steady purple: a page is controlling the computer
+Colour doodleColour(const World& w, const MoodEngine& e, const Settings& s);     // two short white pulses: a doodle is waiting
 Colour reminderColour(const World& w, const MoodEngine& e, const Settings& s);   // two slow cyan beats

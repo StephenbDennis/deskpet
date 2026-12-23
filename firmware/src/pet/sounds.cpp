@@ -35,6 +35,8 @@ const Note GOODNIGHT[] = {{VOICE, 1100, 900, 280, 40, 1}, {REST, 0, 0, 80, 0, 0}
 const Note TIMER[] = {{VOICE, 880, 840, 180, 60, 1}, {REST, 0, 0, 80, 0, 0}, {VOICE, 940, 800, 360, 70, 1}, {REST, 0, 0, 420, 0, 0},
                       {VOICE, 880, 840, 180, 60, 1}, {REST, 0, 0, 80, 0, 0}, {VOICE, 940, 800, 360, 70, 1}};
 const Note KNOCK[] = {{STRUCK, 950, 650, 90, 90, 0}, {REST, 0, 0, 120, 0, 0}, {STRUCK, 950, 650, 90, 90, 0}, {REST, 0, 0, 120, 0, 0}, {STRUCK, 950, 650, 110, 95, 0}};
+const Note BIRTHDAY[] = {{VOICE, 784, 784, 170, 50, 0}, {REST, 0, 0, 30, 0, 0}, {VOICE, 784, 784, 100, 45, 0}, {REST, 0, 0, 20, 0, 0}, {VOICE, 880, 880, 280, 60, 0}, {REST, 0, 0, 30, 0, 0},
+                         {VOICE, 784, 784, 280, 55, 0}, {REST, 0, 0, 30, 0, 0}, {VOICE, 1047, 1047, 280, 65, 0}, {REST, 0, 0, 30, 0, 0}, {VOICE, 988, 988, 520, 60, 1}};
 
 struct Entry {
   const char* name;
@@ -50,6 +52,7 @@ const Entry ENTRIES[SOUNDS] = {
     entry("crunch", CRUNCH), entry("boop", BOOP), entry("catch", CATCH), entry("whoosh", WHOOSH), entry("juggle", JUGGLE),
     entry("poof", POOF), entry("whee", WHEE), entry("land", LAND), entry("wobble", WOBBLE), entry("peekaboo", PEEKABOO),
     entry("wonder", WONDER), entry("tada", TADA), entry("goodnight", GOODNIGHT), entry("timer", TIMER), entry("knock", KNOCK),
+    entry("birthday", BIRTHDAY),
 };
 
 bool hushed() { return settings.volume <= 0 || silenced || isQuiet(world) || (world.clock < 0 && mood.phase() == Phase::Night); }

@@ -1,4 +1,5 @@
-"""Generates the deskpet's pixel art: the pet the owl.
+"""Generates the deskpet's pixel art: a small round owl, and what the pets share. The fox and
+the dragon are in friends.py.
 
 Sprig the tree is an earlier design that is not used; its drawing code is kept here.
 
@@ -199,6 +200,42 @@ def prop(kind):
     elif kind == "crown":
         g = Grid(16, 10)
         g.rows(1, 1, ["r_____bb_____r", "g_____gg_____g", "gg___gggg___gg", "ggg_gggggg_ggg", "gGggggggggggdg", "gGggrgggbgggdg", "gggggggggggggg"], {"g": gold, "G": gold_lt, "d": gold_dk, "r": red, "b": rgb("5a8fd6")})
+    elif kind == "wreath":   # spring
+        g = Grid(22, 8)
+        g.rows(1, 1, ["___p____w____y____p_", "__pyp__wyw__ywy__pyp", "l_lplllllwlllylllpl_", "_lllgllgllllgllgllll", "__llllllllllllllll__"],
+               {"p": rgb("f49ac0"), "w": white, "y": gold, "l": rgb("62b35c"), "g": rgb("3f8a50")})
+    elif kind == "sunhat":   # summer
+        g = Grid(28, 11)
+        g.rows(1, 1, ["_________ssssssss_________", "________sSssssssss________", "_______sSsssssssdss_______", "_______ssssssssssds_______", "_______bbbbbbbbbbbb_______", "_______bbbbbbbbbbbb_______",
+                      "__ssssssssssssssssssssss__", "ssSssdssSssdssSssdssSssdss", "__dddddddddddddddddddddd__"], {"s": rgb("f0d08a"), "S": rgb("fbe8b8"), "d": rgb("cfa65a"), "b": rgb("5a8fd6")})
+    elif kind == "acorn":   # autumn
+        g = Grid(22, 12)
+        g.rows(1, 1, ["_________kk_________", "________kk__________", "______aaaaaaaa______", "____aadaadaadaaa____", "___aadaadaadaadaa___", "__aadaadaadaadaada__", "_aadaadaadaadaadaaa_", "aadaadaadaadaadaadaa", "adaadaadaadaadaadaad", "_dddddddddddddddddd_"],
+               {"k": rgb("7a4a2e"), "a": rgb("d99a3c"), "d": rgb("a86a24")})
+    elif kind == "bobble":   # winter
+        g = Grid(22, 15)
+        g.rows(1, 1, ["_______wwwwww_______", "______wwwwwwww______", "______wwwwwwww______", "_______wwwwww_______", "_____rrrrrrrrrr_____", "___rrrrrrrrrrrrrr___", "__rrwrrwrrwrrwrrwr__", "__rwrwwrwwrwwrwwrr__", "_rrrrrrrrrrrrrrrrrr_", "_rrrrrrrrrrrrrrrrrr_", "wwwwwwwwwwwwwwwwwwww", "wgwwgwwgwwgwwgwwgwwg", "wwwwwwwwwwwwwwwwwwww"],
+               {"r": red, "w": white, "g": rgb("d8dfe8")})
+    elif kind == "partyhat":
+        g = Grid(16, 17)
+        g.rows(1, 1, ["_____yyyy_____", "____yyyyyy____", "_____yyyy_____", "______bb______", "______bb______", "_____bbww_____", "_____bwwb_____", "____bwwbbb____", "____wwbbbw____", "___wwbbbww____", "___wbbbwwbb___", "___bbbwwbbb___", "__bbbwwbbbww__", "__bbwwbbbwwb__", "_yyyyyyyyyyyy_"],
+               {"b": rgb("5a8fd6"), "w": white, "y": gold})
+    elif kind in ("cake", "cakeout"):   # with its candle lit, or not
+        g = Grid(18, 20)
+        g.rows(1, 1, ["________________", "________________", "________________", "_______bb_______", "_______ww_______", "_______bb_______", "_______ww_______", "__iiiiiiiiiiii__", "_iiiiiiiiiiiiii_", "_iriiiriiiriiir_", "_ippippppippppi_", "_pppppppppppppp_", "_wwwwwwwwwwwwww_", "_pppppppppppppp_", "_pppppppppppppp_", "ssssssssssssssss", "_ssssssssssssss_"],
+               {"b": rgb("5a8fd6"), "w": white, "i": rgb("fcc9dc"), "p": rgb("d99a53"), "r": red, "s": rgb("d8ecf5")})
+        g.outline(INK)
+        if kind == "cake":
+            g.rows(7, 0, ["_o__", "_oo_", "oyyo", "_yy_"], {"o": rgb("f0a63c"), "y": gold_lt})
+        return g
+    elif kind == "letter":   # with a doodle in it
+        g = Grid(18, 13)
+        g.rows(1, 1, ["wdwwwwwwwwwwwwdw", "wwdwwwwwwwwwwdww", "wwwdwwwwwwwwdwww", "wwwwdwwwwwwdwwww", "wwwwwdhhwhhwwwww", "wwwwwhhhhhhhwwww", "wwwwdwhhhhhwdwww", "wwwdwwwhhhwwwdww", "wwdwwwwwhwwwwwdw", "wdwwwwwwwwwwwwwd", "wwwwwwwwwwwwwwww"],
+               {"w": white, "d": rgb("d8c7ab"), "h": red})
+    elif kind == "newspaper":   # folded, waiting on the floor
+        g = Grid(17, 12)
+        g.rows(1, 1, ["wwwwwwwwwwwwww_", "wkkkkkkkkkkkwd_", "wwwwwwwwwwwwwd_", "wllllwbbbbbwwdd", "wwwwwwbbbbbwwdd", "wllllwbbbbbwwdd", "wwwwwwbbbbbwwdd", "wllllwwwwwwwwdd", "wwwwwwwwwwwwwdd", "ddddddddddddddd"],
+               {"w": white, "k": rgb("5c3827"), "l": rgb("b9aa95"), "b": rgb("a9dcf5"), "d": rgb("d8c7ab")})
     elif kind in ("breaksign", "bedsign"):   # on a stick, held up in front
         night = kind == "bedsign"
         g = Grid(24, 21)
@@ -237,7 +274,8 @@ PROPS = {
 }
 
 # Where outfits go on a 40 x 40 the pet whose head is at its normal height
-OUTFITS = {"scarf": (7, 21), "hat": (10, -6), "crown": (12, -4)}
+OUTFITS = {"scarf": (7, 21), "hat": (10, -6), "crown": (12, -4),
+           "wreath": (9, 0), "sunhat": (6, -5), "acorn": (9, -6), "bobble": (9, -9), "partyhat": (12, -12)}
 
 
 def dangling(kick):
@@ -251,9 +289,9 @@ def dangling(kick):
     return g
 
 
-def dizzy(turn):
+def dizzy(turn, pet=None):
     g = Grid(40, 44)
-    g.paste(owl("content", symbols=False, eyes="dizzier" if turn else "dizzy"), 0, 0)
+    g.paste((pet or owl)("content", symbols=False, eyes="dizzier" if turn else "dizzy"), 0, 0)
     return g
 
 
@@ -264,12 +302,93 @@ def mirrored(picture):
     return g
 
 
-def somersault(quarter):
+def somersault(quarter, pet=None):
     """The pet upside down or on one side."""
     g = Grid(40, 40)
-    g.img = owl("happy", symbols=False).img.rotate(-90 * quarter)
+    g.img = (pet or owl)("happy", symbols=False).img.rotate(-90 * quarter)
     g.p = g.img.load()
     return g
+
+
+# ---------------------------------------------------------------- what every pet shares
+
+# How far the head moves with each feeling, down or up
+HEAD = {"startled": -2, "excited": -1, "sleepy": 1, "asleep": 2, "grumpy": 1, "mischievous": 1, "proud": -1, "wistful": 1, "unwell": 2}
+
+
+def look(h, mood, eyes=None):
+    """Eyes and brows. Every pet has them in the same place, so the firmware can move them."""
+    kind = {
+        "happy": "happy", "proud": "happy", "sleepy": "half", "asleep": "closed", "grumpy": "glare",
+        "startled": "wide", "excited": "wide", "loving": "heart", "mischievous": "sly", "daydreaming": "dreamy",
+        "wistful": "aside", "unwell": "tired",
+    }.get(mood, "open")
+    kind = eyes or kind
+    if kind != "none":
+        eye(h, 11, 12, kind)
+        eye(h, 24, 12, kind)
+    if mood == "grumpy":
+        h.rows(10, 11, ["##_____", "_####__", "___###_"], {"#": INK})
+        h.rows(23, 11, ["_____##", "__####_", "_###___"], {"#": INK})
+    if mood == "playful":   # one brow up
+        h.rows(24, 8, ["_###_", "#___#"], {"#": INK})
+        h.rows(11, 11, ["#####"], {"#": INK})
+    if mood == "mischievous":
+        h.rows(10, 11, ["##____", "__###_", "_____#"], {"#": INK})
+        h.rows(24, 11, ["____##", "_###__", "#_____"], {"#": INK})
+        h.rows(22, 17, ["_____#", "____#_", "####__"], {"#": INK})   # a smirk
+    if mood == "wistful":
+        h.rows(11, 11, ["__###", "##___"], {"#": INK})
+        h.rows(24, 11, ["###__", "___##"], {"#": INK})
+    if mood == "worried":
+        h.rows(10, 9, ["____##", "__##__", "##____"], {"#": INK})
+        h.rows(24, 9, ["##____", "__##__", "____##"], {"#": INK})
+
+
+def cheeks(h, mood):
+    if mood != "grumpy":
+        h.rows(8, 18, ["bbb", "_bb"], {"b": BLUSH})
+        h.rows(29, 18, ["bbb", "bb_"], {"b": BLUSH})
+
+
+def glasses(h, mood):
+    if mood == "focused":
+        frame = rgb("35507a")
+        lens = ["_#######_"] + ["#_______#"] * 7 + ["_#######_"]
+        for x in (9, 22):
+            h.rows(x, 10, lens, {"#": frame})
+        h.rect(18, 13, 4, 1, frame)
+
+
+def tilted(h):
+    tilt = Grid(40, 40)
+    for y in range(40):
+        for x in range(40):
+            src = h.get(x + round((y - 15) / 6), y - round((x - 19.5) / 6))
+            if src[3]:
+                tilt.px(x, y, src)
+    return tilt
+
+
+def shade_chin(g, h, head, c):
+    """A thin shadow under the chin separates head from body."""
+    for x in range(40):
+        for y in range(38, 0, -1):
+            if h.p[x, y][3]:
+                if g.get(x, y + head + 1)[3]:
+                    g.px(x, y + head + 1, c)
+                break
+
+
+def add_symbols(g, mood):
+    extra = {
+        "asleep": (("z", 3, 6), ("Z", 0, 0)), "loving": (("heart", 1, 4), ("heart", 36, 14)),
+        "startled": (("!", 1, 4),), "curious": (("?", 1, 3),), "happy": (("note", 1, 5),),
+        "excited": (("spark", 2, 6), ("spark", 36, 18)), "grumpy": (("puff", 2, 5),),
+        "mischievous": (("glint", 0, 4),), "worried": (("drop", 34, 9),), "proud": (("spark", 2, 7), ("spark", 36, 14)),
+    }.get(mood, ())
+    for k, x, y in extra:
+        note(g, x, y, k)
 
 
 # ------------------------------------------------------------------------ owl
@@ -287,8 +406,7 @@ def owl(mood="content", symbols=True, eyes=None, breath=0, wings=None, yawn=Fals
     feet    False leaves them out
     ears    True covers them with the wings, against the noise
     """
-    head = {"startled": -2, "excited": -1, "sleepy": 1, "asleep": 2, "grumpy": 1,
-            "mischievous": 1, "proud": -1, "wistful": 1, "unwell": 2}.get(mood, 0) + breath
+    head = HEAD.get(mood, 0) + breath
     wings_up = mood in ("excited", "startled") if wings is None else wings
     lean = 1 if mood == "curious" else 0
     c = 19.5
@@ -329,43 +447,12 @@ def owl(mood="content", symbols=True, eyes=None, breath=0, wings=None, yawn=Fals
         h.ellipse(c + s * 5.4, 14.8, 5.6, 5.8, CREAM)
     h.rows(18, 8, ["ffff", "ffff", "_ff_", "_ff_"], {"f": FEATHER_LT})
 
-    kind = {
-        "happy": "happy", "proud": "happy", "sleepy": "half", "asleep": "closed", "grumpy": "glare",
-        "startled": "wide", "excited": "wide", "loving": "heart", "mischievous": "sly", "daydreaming": "dreamy",
-        "wistful": "aside", "unwell": "tired",
-    }.get(mood, "open")
-    kind = eyes or kind
-    if kind != "none":
-        eye(h, 11, 12, kind)
-        eye(h, 24, 12, kind)
-    if mood == "grumpy":
-        h.rows(10, 11, ["##_____", "_####__", "___###_"], {"#": INK})
-        h.rows(23, 11, ["_____##", "__####_", "_###___"], {"#": INK})
-    if mood == "playful":   # one brow up
-        h.rows(24, 8, ["_###_", "#___#"], {"#": INK})
-        h.rows(11, 11, ["#####"], {"#": INK})
-    if mood == "mischievous":
-        h.rows(10, 11, ["##____", "__###_", "_____#"], {"#": INK})
-        h.rows(24, 11, ["____##", "_###__", "#_____"], {"#": INK})
-        h.rows(22, 17, ["_____#", "____#_", "####__"], {"#": INK})   # a smirk
-    if mood == "wistful":
-        h.rows(11, 11, ["__###", "##___"], {"#": INK})
-        h.rows(24, 11, ["###__", "___##"], {"#": INK})
-    if mood == "worried":
-        h.rows(10, 9, ["____##", "__##__", "##____"], {"#": INK})
-        h.rows(24, 9, ["##____", "__##__", "____##"], {"#": INK})
-    if mood != "grumpy":
-        h.rows(8, 18, ["bbb", "_bb"], {"b": BLUSH})
-        h.rows(29, 18, ["bbb", "bb_"], {"b": BLUSH})
+    look(h, mood, eyes)
+    cheeks(h, mood)
     h.rows(18, 16, ["bbbb", "bddb", "_dd_"], {"b": BEAK, "d": BEAK_DK})
     if yawn or mood in ("excited", "startled"):
         h.rows(18, 18, ["_dd_", "_rr_"], {"d": BEAK_DK, "r": rgb("b0443c")})
-    if mood == "focused":
-        frame = rgb("35507a")
-        lens = ["_#######_"] + ["#_______#"] * 7 + ["_#######_"]
-        for x in (9, 22):
-            h.rows(x, 10, lens, {"#": frame})
-        h.rect(18, 13, 4, 1, frame)
+    glasses(h, mood)
 
     if mood == "unwell":
         pale(g)
@@ -374,20 +461,8 @@ def owl(mood="content", symbols=True, eyes=None, breath=0, wings=None, yawn=Fals
     g2 = Grid(40, 40)
     g2.paste(g, 0, 0)
     if lean:
-        tilt = Grid(40, 40)
-        for y in range(40):
-            for x in range(40):
-                src = h.get(x + round((y - 15) / 6), y - round((x - 19.5) / 6))
-                if src[3]:
-                    tilt.px(x, y, src)
-        h = tilt
-    # a thin shadow under the chin separates head from body
-    for x in range(40):
-        for y in range(38, 0, -1):
-            if h.p[x, y][3]:
-                if g2.get(x, y + head + 1)[3]:
-                    g2.px(x, y + head + 1, FEATHER_DK)
-                break
+        h = tilted(h)
+    shade_chin(g2, h, head, FEATHER_DK)
     g2.paste(h, 0, head) if head >= 0 else g2._paste_clip(h, 0, head)
     if ears:   # wings reaching up over the ears, in front of the head
         w = Grid(40, 40)
@@ -410,14 +485,8 @@ def owl(mood="content", symbols=True, eyes=None, breath=0, wings=None, yawn=Fals
         fx, fy = 27, 3 + head   # pushed aside by a wing
     g2.rows(fx - 1, fy - 1, ["_pp_", "pyyp", "pyyp", "_pp_"], {"p": PINK, "y": POLLEN})
 
-    extra = {
-        "asleep": (("z", 3, 6), ("Z", 0, 0)), "loving": (("heart", 1, 4), ("heart", 36, 14)),
-        "startled": (("!", 1, 4),), "curious": (("?", 1, 3),), "happy": (("note", 1, 5),),
-        "excited": (("spark", 2, 6), ("spark", 36, 18)), "grumpy": (("puff", 2, 5),),
-        "mischievous": (("glint", 0, 4),), "worried": (("drop", 34, 9),), "proud": (("spark", 2, 7), ("spark", 36, 14)),
-    }.get(mood, ()) if symbols else ()
-    for k, x, y in extra:
-        note(g2, x, y, k)
+    if symbols:
+        add_symbols(g2, mood)
     return g2
 
 
@@ -441,12 +510,7 @@ def owl_back(breath=0):
     h.ellipse(c, 9.4, 7.0, 3.4, FEATHER_LT)
     for x, y in ((13, 15), (18, 17), (23, 15), (18, 13)):
         h.rows(x, y, ["f_f", "_f_"], {"f": FEATHER_DK})
-    for x in range(40):   # shadow under the head
-        for y in range(38, 0, -1):
-            if h.p[x, y][3]:
-                if g.get(x, y + head + 1)[3]:
-                    g.px(x, y + head + 1, FEATHER_DK)
-                break
+    shade_chin(g, h, head, FEATHER_DK)
     g.paste(h, 0, head)
     g.outline(INK)
     g.rows(8, 5 + head, ["_pp_", "pyyp", "pyyp", "_pp_"], {"p": PINK, "y": POLLEN})

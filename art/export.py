@@ -9,8 +9,9 @@ Run:  python3 art/export.py     writes firmware/src/deskpet_art.h, and the web p
 
 from pathlib import Path
 
-from creatures import EYES, PROPS, Grid, dangling, dizzy, eye, mirrored, note, owl, owl_back, pale, prop, somersault
-from screens import DIGITS, NOTES, cookie, desk_front, hourglass, jar, room_bed, room_desk, room_living, room_play, room_workshop, sticky
+from creatures import EYES, PROPS, Grid, dizzy, eye, mirrored, note, owl, pale, prop, somersault
+from friends import BACKS, MOODS, PETS, dangling
+from screens import DIGITS, NOTES, blocks, bunting, computer, cookie, cropped, desk_front, hiding_box, back_soon, hourglass, jar, outside, plant, room_bed, room_desk, room_living, room_play, room_workshop, sticky
 
 ROOT = Path(__file__).parent.parent
 HEADER = ROOT / "firmware" / "src" / "deskpet_art.h"
@@ -66,30 +67,52 @@ for stage in range(4):
 for i in range(len(NOTES)):
     PICTURES[f"note_{i}"] = sticky(i)
 PICTURES.update(prop_cookie=cookie(), jar_empty=jar(False), jar_full=jar(True))
-LATER = {f"prop_{kind}": prop(kind) for kind in ("breaksign", "bedsign", "cursor")}   # added after the sheets, so that the older art stays as it was
+CORNERS = {}
+# Added after the sheets, so that the older art stays as it was
+LATER = {f"prop_{kind}": prop(kind) for kind in ("breaksign", "bedsign", "cursor", "wreath", "sunhat", "acorn", "bobble", "partyhat", "cake", "cakeout", "newspaper")}
+LATER["prop_bunting"] = bunting()
+LATER["prop_box"] = hiding_box()
+LATER["prop_letter"] = prop("letter")
+LATER["prop_backsoon"] = back_soon()
+for room, w, h in (("living", 30, 20), ("desk", 46, 21), ("bed", 46, 19)):   # what the windows show; see outside()
+    LATER.update({f"{room}_{season}": outside(w, h, season) for season in ("spring", "autumn", "winter")})
+    LATER[f"{room}_winternight"] = outside(w, h, "winter", night=True)
 
 
-def body(mood, **how):
-    return owl(mood, symbols=False, eyes="none", **how)
+for name, thing in (("plant", plant()), ("blocks", blocks()), ("computer", computer())):   # to hide behind; the rooms have them too
+    LATER[f"front_{name}"], *corner = cropped(thing)
+    CORNERS[f"front_{name}"] = corner
+
+
+def poses(kind):
+    """Every drawing of one animal. All of them have the same poses in the same order."""
+    pet, back = PETS[kind], BACKS[kind]
+
+    def body(mood, **how):
+        return pet(mood, symbols=False, eyes="none", **how)
+
+    return {
+        "emotions/content/body": [body("content"), body("content", breath=1)],
+        "emotions/happy/body": [body("happy"), body("happy", wings=True)],
+        "emotions/grumpy/body": [body("grumpy"), back(), back(breath=1)],
+        "emotions/sleepy/body": [body("sleepy"), body("sleepy", breath=1), body("sleepy", yawn=True)],
+        "emotions/asleep/body": [body("asleep"), body("asleep", breath=1)],
+        "emotions/excited/body": [body("excited"), body("excited", wings=False)],
+        "emotions/curious/body": [pet("curious", symbols=False), pet("curious", symbols=False, eyes="closed")],   # the tilt turns the eyes too
+        "emotions/startled/body": [body("startled")],
+        **{f"emotions/{m}/body": [body(m), body(m, breath=1)] for m in ("playful", "mischievous", "focused", "proud", "loving", "daydreaming", "wistful", "worried", "unwell")},
+        "tricks/all/body": [pet("happy", symbols=False, wave=True), back(), somersault(1, pet), somersault(2, pet), somersault(3, pet),
+                            pet("happy", symbols=False), pet("happy", symbols=False, wings=True)],
+        "tricks/held/body": [dangling(kind, 0), dangling(kind, 1), dizzy(0, pet), dizzy(1, pet)],
+        "tricks/ears/body": [pet("content", symbols=False, eyes="none", ears=True), pet("content", symbols=False, eyes="none", ears=True, breath=1)],
+    }
 
 
 # Animation sheets, which the pet keeps on its SD card as /<path>.pet. Raise
 # VERSION after changing one, so the pet replaces its old copy.
 VERSION = 2
-SHEETS = {
-    "emotions/content/body": [body("content"), body("content", breath=1)],
-    "emotions/happy/body": [body("happy"), body("happy", wings=True)],
-    "emotions/grumpy/body": [body("grumpy"), owl_back(), owl_back(breath=1)],
-    "emotions/sleepy/body": [body("sleepy"), body("sleepy", breath=1), body("sleepy", yawn=True)],
-    "emotions/asleep/body": [body("asleep"), body("asleep", breath=1)],
-    "emotions/excited/body": [body("excited"), body("excited", wings=False)],
-    "emotions/curious/body": [owl("curious", symbols=False), owl("curious", symbols=False, eyes="closed")],   # the tilt turns the eyes too
-    "emotions/startled/body": [body("startled")],
-    **{f"emotions/{m}/body": [body(m), body(m, breath=1)] for m in ("playful", "mischievous", "focused", "proud", "loving", "daydreaming", "wistful", "worried", "unwell")},
-    "tricks/all/body": [owl("happy", symbols=False, wave=True), owl_back(), somersault(1), somersault(2), somersault(3),
-                        owl("happy", symbols=False), owl("happy", symbols=False, wings=True)],
-    "tricks/held/body": [dangling(0), dangling(1), dizzy(0), dizzy(1)],
-    "tricks/ears/body": [owl("content", symbols=False, eyes="none", ears=True), owl("content", symbols=False, eyes="none", ears=True, breath=1)],
+ANIMALS = {kind: poses(kind) for kind in PETS}   # the owl's are at the top of the card, the others in folders of their own
+ROOMS = {
     "rooms/living/room": [room_living("sun"), room_living("night"), room_living("rain")],
     "rooms/desk/room": [room_desk("sun"), room_desk("night")],
     "rooms/deskfront/room": [desk_front()],
@@ -100,19 +123,18 @@ SHEETS = {
 
 
 
-
-def portrait(mood):
+def portrait(kind, mood):
     """The pet for the web page, with whatever fits beside or in front."""
-    g = owl(mood, symbols=False)
+    g = PETS[kind](mood, symbols=False)
     for kind, x, y in PROPS.get(mood, ()):
         if x >= 0 and x + prop(kind).w <= 40:
             g.paste(prop(kind), x, y)
     return g
 
 
-def sheet_name(path):   # emotions/happy/body is sheet_happy
+def sheet_name(path, kind="owl"):   # emotions/happy/body is sheet_happy, or fox_happy
     folder, name, _ = path.split("/")
-    return "sheet_" + (folder if name == "all" else name)
+    return ("sheet_" if kind == "owl" else kind + "_") + (folder if name == "all" else name)
 
 
 def rgb565(c):
@@ -120,7 +142,7 @@ def rgb565(c):
 
 
 def main():
-    palette, index, blocks = [0], {}, []
+    palette, index, parts = [0], {}, []
 
     def add(name, g):
         cells = []
@@ -136,20 +158,32 @@ def main():
                     palette.append(key)
                 cells.append(index[key])
         rows = "\n".join("  " + ",".join(map(str, cells[i : i + g.w])) + "," for i in range(0, len(cells), g.w))
-        blocks.append(f"const uint8_t {name}_cells[] = {{\n{rows}\n}};\nconst Picture {name} = {{{g.w}, {g.h}, {name}_cells}};\n")
+        parts.append(f"const uint8_t {name}_cells[] = {{\n{rows}\n}};\nconst Picture {name} = {{{g.w}, {g.h}, {name}_cells}};\n")
 
     for name, g in PICTURES.items():
         add(name, g)
-    for path, frames in SHEETS.items():
-        name = sheet_name(path)
+
+    def add_sheet(name, path, frames):
         for i, g in enumerate(frames):
             add(f"{name}_{i}", g)
         refs = ", ".join(f"{name}_{i}" for i in range(len(frames)))
-        blocks.append(f'const Picture {name}_frames[] = {{{refs}}};\nconst Sheet {name} = {{"/{path}.pet", {len(frames)}, {name}_frames}};\n')
+        parts.append(f'const Picture {name}_frames[] = {{{refs}}};\nconst Sheet {name} = {{"/{path}.pet", {len(frames)}, {name}_frames}};\n')
+
+    for path, frames in {**ANIMALS["owl"], **ROOMS}.items():
+        add_sheet(sheet_name(path), path, frames)
     for name, g in LATER.items():
         add(name, g)
-    names = ", ".join("&" + sheet_name(path) for path in SHEETS)
-    blocks.append(f"const Sheet* const all_sheets[] = {{{names}}};\n")
+    for name, (x, y) in CORNERS.items():
+        parts.append(f"constexpr int {name}_x = {x}, {name}_y = {y};\n")
+    for kind in list(ANIMALS)[1:]:
+        for path, frames in ANIMALS[kind].items():
+            add_sheet(sheet_name(path, kind), f"{kind}/{path}", frames)
+    names = ", ".join("&" + sheet_name(path) for path in ROOMS)
+    parts.append(f"const Sheet* const room_sheets[] = {{{names}}};\n")
+    order = [f"emotions/{mood}/body" for mood in MOODS] + ["tricks/all/body", "tricks/held/body", "tricks/ears/body"]   # as in mood.h
+    rows = "\n".join("  {" + ", ".join("&" + sheet_name(path, kind) for path in order) + "}," for kind in ANIMALS)
+    parts.append(f"// One row for each animal: its {len(MOODS)} emotions, tricks, being held, and covered ears\n"
+                 f"constexpr int POSES = {len(order)};\nconst Sheet* const animal_sheets[{len(ANIMALS)}][POSES] = {{\n{rows}\n}};\n")
     if len(palette) > 200:
         raise SystemExit(f"{len(palette)} colours; keep to 200 so art from the card can add some")
 
@@ -164,13 +198,15 @@ def main():
         f"constexpr uint16_t ART_VERSION = {VERSION};\n"
         f"const uint16_t deskpet_palette[{len(palette)}] = {{{colours}}};\n"
         "// Clock digits, 3 x 5 cells each, first row in the highest bits\n"
-        f"const uint16_t digit_bits[10] = {{{', '.join(digits)}}};\n\n" + "\n".join(blocks)
+        f"const uint16_t digit_bits[10] = {{{', '.join(digits)}}};\n\n" + "\n".join(parts)
     )
-    moods = [path.split("/")[1] for path in SHEETS if path.startswith("emotions/")]
-    for mood in moods:
-        portrait(mood).img.save(WEB / f"{mood}.png")
-    cells = sum(g.w * g.h for frames in SHEETS.values() for g in frames)
-    print(f"{HEADER.name}: {len(SHEETS)} sheets ({cells / 1024:.1f} KB), {len(palette)} colours")
+    for kind in ANIMALS:
+        (WEB / kind).mkdir(parents=True, exist_ok=True)
+        for mood in MOODS:
+            portrait(kind, mood).img.save(WEB / kind / f"{mood}.png")
+    sheets = [frames for kind in ANIMALS for frames in ANIMALS[kind].values()] + list(ROOMS.values())
+    cells = sum(g.w * g.h for frames in sheets for g in frames)
+    print(f"{HEADER.name}: {len(sheets)} sheets ({cells / 1024:.1f} KB), {len(palette)} colours")
 
 
 if __name__ == "__main__":

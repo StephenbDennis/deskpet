@@ -7,7 +7,11 @@
 #include "../board.h"
 #include "../deskpet_art.h"
 #include "animation.h"
+#include "decor.h"
+#include "doodles.h"
 #include "helper.h"
+#include "hiding.h"
+#include "hop.h"
 #include "sounds.h"
 
 namespace pet {
@@ -22,23 +26,43 @@ bool useCard = false;                        // play animations from the memory 
 const Picture* const HOURGLASSES[] = {&hourglass_0, &hourglass_1, &hourglass_2, &hourglass_3};
 const Picture* const NOTES[Tasks::MOST] = {&note_0, &note_1, &note_2, &note_3, &note_4};
 
+constexpr int TRICKING = MOODS, HELD = MOODS + 1, EARS = MOODS + 2;   // the drawings after those of the moods
+static_assert(POSES == MOODS + 3 && sizeof(animal_sheets) / sizeof(animal_sheets[0]) == ANIMALS, "every animal has every pose");
+
+const Sheet& poseOf(int pose) { return *animal_sheets[(int)animal][pose]; }
+const Picture& trickFrame(int i) { return tricks.load(poseOf(TRICKING), canvas, useCard), tricks.frame(i); }   // loads only what isn't there yet
+const Picture& heldFrame(int i) { return held.load(poseOf(HELD), canvas, useCard), held.frame(i); }
+
 struct Look {
-  const Sheet& body;
   const Picture* eyes;   // null if they are part of the body
   int head;
 };
 
-const Look& lookOf(Mood m) {
+const Look& lookOf(Mood m) {   // the same for every animal
   static const Look LOOKS[MOODS] = {
-      {sheet_content, &eyes_open, 0},      {sheet_happy, &eyes_happy, 0},       {sheet_excited, &eyes_wide, -1},
-      {sheet_playful, &eyes_open, 0},      {sheet_mischievous, &eyes_sly, 1},   {sheet_curious, nullptr, 0},
-      {sheet_focused, &eyes_open, 0},      {sheet_proud, &eyes_happy, -1},      {sheet_loving, &eyes_heart, 0},
-      {sheet_sleepy, &eyes_half, 1},       {sheet_asleep, &eyes_closed, 2},     {sheet_daydreaming, &eyes_dreamy, 0},
-      {sheet_wistful, &eyes_aside, 1},     {sheet_grumpy, &eyes_glare, 1},      {sheet_worried, &eyes_open, 0},
-      {sheet_startled, &eyes_wide, -2},    {sheet_unwell, &eyes_tired, 2},
+      {&eyes_open, 0},     // content
+      {&eyes_happy, 0},    // happy
+      {&eyes_wide, -1},    // excited
+      {&eyes_open, 0},     // playful
+      {&eyes_sly, 1},      // mischievous
+      {nullptr, 0},        // curious
+      {&eyes_open, 0},     // focused
+      {&eyes_happy, -1},   // proud
+      {&eyes_heart, 0},    // loving
+      {&eyes_half, 1},     // sleepy
+      {&eyes_closed, 2},   // asleep
+      {&eyes_dreamy, 0},   // daydreaming
+      {&eyes_aside, 1},    // wistful
+      {&eyes_glare, 1},    // grumpy
+      {&eyes_open, 0},     // worried
+      {&eyes_wide, -2},    // startled
+      {&eyes_tired, 2},    // unwell
   };
   return LOOKS[(int)m];
 }
+
+uint32_t changedAt = 0;   // when the pet last became another animal, or 0
+constexpr uint32_t PUFF = 900;
 
 struct Gaze {   // the eyes follow a finger, and linger where it was
   int x = 0, y = 0;
@@ -91,12 +115,21 @@ struct Flight {
   bool landed = false;
 } flight;
 
+Outfit worn = Outfit::None;   // today, whatever was chosen
+
 void drawOutfit(int x, int y, int head) {   // for a pet facing the front, or the back except for the scarf
-  switch (outfit) {
-    case Outfit::Scarf: canvas.draw(prop_scarf, x + 7, y + 21 + head); break;
-    case Outfit::Hat: canvas.draw(prop_hat, x + 10, y - 6 + head); break;
-    case Outfit::Crown: canvas.draw(prop_crown, x + 12, y - 4 + head); break;
-    case Outfit::None: break;
+  y += head;
+  switch (worn) {
+    case Outfit::Scarf: return canvas.draw(prop_scarf, x + 7, y + 21);
+    case Outfit::Hat: return canvas.draw(prop_hat, x + 10, y - 6);
+    case Outfit::Crown: return canvas.draw(prop_crown, x + 12, y - 4);
+    case Outfit::Wreath: return canvas.draw(prop_wreath, x + 9, y);
+    case Outfit::SunHat: return canvas.draw(prop_sunhat, x + 6, y - 5);
+    case Outfit::Acorn: return canvas.draw(prop_acorn, x + 9, y - 6);
+    case Outfit::Bobble: return canvas.draw(prop_bobble, x + 9, y - 9);
+    case Outfit::PartyHat: return canvas.draw(prop_partyhat, x + 12, y - 12);
+    case Outfit::None:
+    case Outfit::Season: return;
   }
 }
 
@@ -200,6 +233,7 @@ void drawExcited(int x, int floor, uint32_t now, uint32_t felt) {
     int y = floor - lroundf(16 * sinf(part / 2));
     canvas.draw(body.frame(flap), x, y);
     drawEyes(eyes_wide, x, y, -1);
+    drawOutfit(x, y, -1);
   } else if (felt < 5000) {   // and right up against the glass
     canvas.drawDouble(body.frame(0), -10, floor - 6);
     canvas.drawDouble(eyes_wide, -10 + 20, floor - 6 + 20);
@@ -228,7 +262,7 @@ void drawStartled(int floor, uint32_t now, uint32_t felt) {
   }
   canvas.draw(body.frame(0), x, y);
   drawEyes(eyes_wide, x, y, -2, felt >= 4000 && now % 3000 < 1500 ? -1 : 0);
-  drawOutfit(x, y, felt < 600 && outfit != Outfit::Scarf ? -5 : -2);   // hats fly up
+  drawOutfit(x, y, felt < 600 && worn != Outfit::Scarf ? -5 : -2);   // hats fly up
 }
 
 void drawTrick(int floor) {
@@ -237,27 +271,27 @@ void drawTrick(int floor) {
   switch (act.trick) {
     case Trick::Wave: {
       int hop = at / 200 % 2;
-      canvas.draw(tricks.frame(WAVING), x, floor - hop);
+      canvas.draw(trickFrame(WAVING), x, floor - hop);
       drawOutfit(x, floor - hop, 0);
       if (hop) canvas.draw(symbol_spark, x + 38, floor + 12);
       break;
     }
     case Trick::Twirl: {
       bool back = at / 160 % 2;
-      canvas.draw(tricks.frame(back ? BACK : UPRIGHT), x, floor);
-      if (!back || outfit != Outfit::Scarf) drawOutfit(x, floor, 0);
+      canvas.draw(trickFrame(back ? BACK : UPRIGHT), x, floor);
+      if (!back || worn != Outfit::Scarf) drawOutfit(x, floor, 0);
       break;
     }
     case Trick::Somersault: {   // out of the hat, and back into it
       float part = (float)at / LASTS[(int)Trick::Somersault];
       int turned = (int)(part * 4), lift = lroundf(16 * sinf(part * 3.1416f));
-      canvas.draw(tricks.frame(turned == 0 ? UPRIGHT : 1 + turned), x, floor - lift);
+      canvas.draw(trickFrame(turned == 0 ? UPRIGHT : 1 + turned), x, floor - lift);
       if (turned == 0) drawOutfit(x, floor - lift, 0);
-      else if (outfit != Outfit::Scarf) drawOutfit(x, floor - lift / 2 - 4, 0);
+      else if (worn != Outfit::Scarf) drawOutfit(x, floor - lift / 2 - 4, 0);
       break;
     }
     case Trick::Juggling:
-      canvas.draw(tricks.frame(WINGS_UP), x, floor);
+      canvas.draw(trickFrame(WINGS_UP), x, floor);
       drawOutfit(x, floor, 0);
       for (int i = 0; i < 3; i++) {
         float turn = at / 190.0f + i * 2.0944f;
@@ -271,7 +305,7 @@ void drawTrick(int floor) {
       }
       bool there = at < 250 || at >= 1950;
       if (there) {
-        canvas.draw(tricks.frame(UPRIGHT), x, floor);
+        canvas.draw(trickFrame(UPRIGHT), x, floor);
         drawOutfit(x, floor, 0);
       }
       if (at < 600 || at >= 1500) canvas.draw(prop_smoke, x + 2, floor + 6 - (int)(at < 600 ? at : at - 1500) / 200);
@@ -279,7 +313,7 @@ void drawTrick(int floor) {
     }
     case Trick::Dizzy: {
       int sway = lroundf(2 * sinf(at / 180.0f));
-      canvas.draw(held.frame(DIZZY + at / 220 % 2), x + sway, floor);
+      canvas.draw(heldFrame(DIZZY + at / 220 % 2), x + sway, floor);
       drawOutfit(x + sway, floor, 0);
       for (int i = 0; i < 3; i++) {   // stars going round
         float turn = at / 260.0f + i * 2.0944f;
@@ -296,22 +330,21 @@ void drawStretch(int floor) {
   const uint32_t now = world.now;
   const int x = 10;
   bool slow = now % 4000 >= 2000;
-  if (stretching < STRETCHES) tricks.load(sheet_tricks, canvas, useCard);
   switch (stretching) {
     case 1:   // reaches up
       slow = now % 4000 >= 1000;
-      canvas.draw(tricks.frame(slow ? WINGS_UP : UPRIGHT), x, floor - slow);
+      canvas.draw(trickFrame(slow ? WINGS_UP : UPRIGHT), x, floor - slow);
       drawOutfit(x, floor - slow, 0);
       break;
     case 2: {   // rolls its shoulders
       int sway = lroundf(2 * sinf(now / 600.0f)), lift = lroundf(1 + cosf(now / 600.0f));
-      canvas.draw(tricks.frame(UPRIGHT), x + sway, floor - lift);
+      canvas.draw(trickFrame(UPRIGHT), x + sway, floor - lift);
       drawOutfit(x + sway, floor - lift, 0);
       break;
     }
     case 3:   // looks out of the window
-      canvas.draw(tricks.frame(BACK), x, floor);
-      if (outfit != Outfit::Scarf) drawOutfit(x, floor, 0);
+      canvas.draw(trickFrame(BACK), x, floor);
+      if (worn != Outfit::Scarf) drawOutfit(x, floor, 0);
       break;
     default:   // breathes
       canvas.draw(body.frame(slow), x, floor);
@@ -343,7 +376,7 @@ void drawAloft(int floor) {
   }
   int x = lroundf(flight.x), y = lroundf(flight.y);
   if (flight.state == Flight::Falling) x += now / 160 % 2;
-  canvas.draw(held.frame(now / (flight.state == Flight::Held ? 260 : 90) % 2), x, y);
+  canvas.draw(heldFrame(now / (flight.state == Flight::Held ? 260 : 90) % 2), x, y);
   drawOutfit(x, y, 0);
 }
 
@@ -364,7 +397,7 @@ void drawPet(Room shown, int floor) {
   if (stretching && card <= STRETCH_CARD) return drawStretch(floor);
   if (performing()) return drawTrick(floor);
   if (world.capsLock && cheerful()) {   // so much shouting
-    ears.load(sheet_ears, canvas, useCard);
+    ears.load(poseOf(EARS), canvas, useCard);
     canvas.draw(ears.frame(now % 1600 >= 800), idle.x, floor);
     return;
   }
@@ -487,7 +520,7 @@ void drawPet(Room shown, int floor) {
         if (now % 1000 < 700) canvas.draw(symbol_puff, idle.x + 2, floor + 5);
       } else {
         canvas.draw(body.frame(now % 4000 >= 2000 ? 2 : 1), idle.x, floor);
-        if (outfit != Outfit::Scarf) drawOutfit(idle.x, floor, 0);
+        if (worn != Outfit::Scarf) drawOutfit(idle.x, floor, 0);
       }
       break;
     case Mood::Worried:   // paces, or holds up a sign
@@ -511,7 +544,8 @@ void drawPet(Room shown, int floor) {
   if (finger.down) gaze.follow(finger.at, idle.x, floor, now);
 
   bool calm = m == Mood::Content || m == Mood::Happy || m == Mood::Curious || m == Mood::Playful;
-  if (timer.set() && shown != Room::Desk && calm && !mood.tickled(now)) canvas.draw(*HOURGLASSES[timer.sand(now)], idle.x + 15, floor + 24);
+  if (holdsLetter()) canvas.draw(prop_letter, idle.x + 11, floor + 21);
+  else if (timer.set() && shown != Room::Desk && calm && !mood.tickled(now)) canvas.draw(*HOURGLASSES[timer.sand(now)], idle.x + 15, floor + 24);
   if (ateAt && now - ateAt < 2500) {   // a treat, in two bites
     if (now - ateAt < 1200) canvas.draw(prop_cookie, idle.x + 15, floor + 18);
     else canvas.draw(symbol_heart, idle.x + 1, floor + 8 - (int)(now - ateAt - 1200) / 300);
@@ -539,12 +573,41 @@ void drawTime(Room shown) {
 
 }  // namespace
 
+namespace {
+constexpr int COLOURS = sizeof(deskpet_palette) / sizeof(deskpet_palette[0]);
+
+void installPoses() {   // of this animal only, as the card is slow
+  for (const Sheet* sheet : animal_sheets[(int)animal]) installSheet(*sheet, deskpet_palette, COLOURS, ART_VERSION);
+}
+}  // namespace
+
+void changeLooks() {
+  if (useCard) installPoses();
+  changedAt = board::now() | 1;
+}
+
+void drawPortrait(Animal a, int x, int y) {
+  auto dot = [&](const Picture& p, int left, int top) {
+    for (int j = 0; j < p.h; j++)
+      for (int i = 0, end; i < p.w; i = end) {   // as few strokes as possible
+        uint8_t c = p.cells[j * p.w + i];
+        for (end = i + 1; end < p.w && p.cells[j * p.w + end] == c;) end++;
+        if (c) board::screen().fillRect(x + 2 * (left + i), y + 2 * (top + j), 2 * (end - i), 2, deskpet_palette[c]);
+      }
+  };
+  board::screen().startWrite();
+  dot(animal_sheets[(int)a][(int)Mood::Content]->frames[0], 0, 0);
+  dot(eyes_open, 11, 12);
+  dot(eyes_open, 24, 12);
+  board::screen().endWrite();
+}
+
 void installArt() {
-  constexpr int COLOURS = sizeof(deskpet_palette) / sizeof(deskpet_palette[0]);
   canvas.setPalette(deskpet_palette);
   useCard = board::cardReady();
   if (useCard) {
-    for (const Sheet* sheet : all_sheets) installSheet(*sheet, deskpet_palette, COLOURS, ART_VERSION);
+    for (const Sheet* sheet : room_sheets) installSheet(*sheet, deskpet_palette, COLOURS, ART_VERSION);
+    installPoses();
     if (!board::loadNumber("card", 0)) board::saveNumber("card", 1);
   }
   cardFault = !useCard && board::loadNumber("card", 0);   // a pet that never had a card is fine without
@@ -568,14 +631,20 @@ bool cheerful() {
 bool performing() { return act.trick != Trick::None && world.now - act.began < LASTS[(int)act.trick] && cheerful(); }
 
 void perform(Trick t) {
-  if (t == Trick::Dizzy) held.load(sheet_held, canvas, useCard);
-  else tricks.load(sheet_tricks, canvas, useCard);
+  t == Trick::Dizzy ? heldFrame(0) : trickFrame(0);   // now, so that it starts smoothly
   act.trick = t;
   act.began = world.now;
   act.goal = randomBelow(13);
   act.moved = false;
   static const Sound SOUNDS_OF[TRICKS] = {Sound::Chirp, Sound::Chirp, Sound::Whoosh, Sound::Whee, Sound::Juggle, Sound::Poof, Sound::Wobble};
   say(SOUNDS_OF[(int)t]);
+}
+
+void drawHead(int x, int y, bool blink) {
+  const Look& look = lookOf(mood.mood());
+  canvas.draw(body.frame(0), x, y);
+  if (look.eyes) drawEyes(blink ? eyes_closed : *look.eyes, x, y, look.head);
+  drawOutfit(x, y, look.head);
 }
 
 bool lift() {
@@ -594,7 +663,7 @@ bool lift() {
       break;
   }
   if (card || performing() || flight.state != Flight::Grounded || game.playing()) return false;
-  held.load(sheet_held, canvas, useCard);
+  heldFrame(0);
   flight.state = Flight::Held;
   flight.landed = false;
   flight.x = idle.x;
@@ -638,17 +707,33 @@ void drawScene(bool everything) {
   Room shown = !card ? room : isAsleep() ? Room::Bedroom : Room::Living;
   bool evening = mood.phase() != Phase::Day || (world.clock >= 0 && (world.clock >= EVENING_START || world.clock < EVENING_END));
   if (world.dawn >= 500) evening = false;   // the sunrise alarm
-  loadArt(lookOf(m).body, shown);
+  loadArt(poseOf((int)m), shown);
+  worn = dressed();
 
   int view = evening ? 1 : 0;
   if (shown == Room::Playroom || shown == Room::Workshop) view = 0;
   if (shown == Room::Bedroom) view = !evening ? 2 : lampLit ? 1 : 0;
   canvas.draw(backdrop.frame(view), 0, 0);
-  if (shown == Room::Living) drawNotes();
-  if (shown == Room::Playroom) canvas.draw(treats ? jar_full : jar_empty, 1, 38);
+  drawOutside(shown, evening);
+  if (shown == Room::Living) {
+    if (party()) drawBunting();
+    drawNotes();
+  }
+  if (shown == Room::Playroom) {
+    canvas.draw(treats ? jar_full : jar_empty, 1, 38);
+    canvas.draw(prop_box, 45, 68);
+    if (hasPicture()) drawPicture();
+  }
 
   if (petIn(shown)) drawPet(shown, card ? CARD_ROWS - 40 : spotOf(shown).y);
+  else if (hiding()) drawHidden(shown);
+  else if (away()) drawBackSoon(shown);
+  if (isWithin(PUFF, changedAt, now) && petIn(shown)) canvas.draw(prop_smoke, idle.x + 2, (card ? CARD_ROWS - 40 : spotOf(shown).y) + 6 - (int)(now - changedAt) / 150);
 
+  if (shown == Room::Living && !card) {
+    if (party()) drawCake();
+    if (paperHere()) drawPaper();
+  }
   if (shown == Room::Desk) {
     canvas.draw(deskFront.frame(0), 0, 0);
     canvas.draw(*HOURGLASSES[timer.set() ? timer.sand(now) : focusing() ? focus.sand(now) : 0], 45, 48);
@@ -664,6 +749,7 @@ void drawScene(bool everything) {
   if (!onGlass) drawTime(shown);
   if (now - roomSince < 2500 && roomSince)   // which room this is
     for (int i = 0; i < ROOMS; i++) canvas.cell(22 + i * 4, 79, canvas.colour(i == (int)shown ? 0xFFFF : 0x4208));
+  drawConfetti();
   if (play.upsideDown() && !card) canvas.turnOver();
   canvas.show(board::screen(), everything, card ? CARD_ROWS : Canvas::H);
 }

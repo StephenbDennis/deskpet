@@ -77,11 +77,17 @@ void saveNumber(const char* key, int value);
 std::string loadText(const char* key);
 void saveText(const char* key, const std::string& text);   // up to 3900 bytes
 
+// Wi-Fi, which is on only while something is being looked up. The answer comes later.
+enum class Lookup : uint8_t { None, Busy, Fine, NoNetwork, WrongPassword, NoAnswer, NoMemory };
+void lookUp(const std::string& network, const std::string& password, const std::string& host, const std::string& path);
+Lookup lookedUp(std::string& body, int64_t& utc);   // Busy, or how it went, once; utc is the time in seconds, or -1
+
 bool cardReady();
 bool retryCard();           // looks for the card again
 bool readFile(const char* path, std::vector<uint8_t>& data);   // false if missing or over 64 KB
 bool writeFile(const char* path, const std::vector<uint8_t>& data);   // makes the folders too
 SdReport checkSd();
 uint32_t freeMemory();
+uint32_t leastStack();   // bytes of the main program's stack that have never been used
 
 }  // namespace board

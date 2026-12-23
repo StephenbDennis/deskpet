@@ -8,9 +8,9 @@
 namespace pet {
 
 enum class Sound : uint8_t {
-  Chirp, Coo, Giggle, Hmph, Squeak, Crunch, Boop, Catch, Whoosh, Juggle, Poof, Whee, Land, Wobble, Peekaboo, Wonder, Tada, Goodnight, Timer, Knock,
+  Chirp, Coo, Giggle, Hmph, Squeak, Crunch, Boop, Catch, Whoosh, Juggle, Poof, Whee, Land, Wobble, Peekaboo, Wonder, Tada, Goodnight, Timer, Knock, Birthday,
 };
-constexpr int SOUNDS = 20;
+constexpr int SOUNDS = 21;
 const char* soundName(Sound s);
 const Note* notesOf(Sound s, int& count);
 

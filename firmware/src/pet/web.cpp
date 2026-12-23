@@ -3,9 +3,13 @@
 #include <ArduinoJson.h>
 
 #include "../board.h"
+#include "doodles.h"
 #include "helper.h"
+#include "hiding.h"
+#include "hop.h"
 #include "pages.h"
 #include "sounds.h"
+#include "weather.h"
 
 namespace pet {
 namespace {
@@ -35,6 +39,9 @@ void handlePage(JsonDocument& doc) {
     settings.alarm = within(wanted["alarm"] | settings.alarm, -1, 1439);
     settings.forward = within(wanted["forward"] | settings.forward, 0, 2);
     settings.signs = wanted["signs"] | settings.signs;
+    if (wanted["south"].is<bool>()) settings.half = wanted["south"].as<bool>();
+    int birthday = wanted["birthday"] | settings.birthday;
+    if (validBirthday(birthday)) settings.birthday = birthday;
     saveSettings(settings, before);
   }
   if (doc["focus"].is<int>()) {   // minutes, or 0 to end it
@@ -47,8 +54,39 @@ void handlePage(JsonDocument& doc) {
     if (wanted.empty()) return refuse("A name needs plain letters or numbers.");
     setName(wanted);
   }
+  if (doc["animal"].is<std::string>()) {
+    int kind = 0;
+    while (kind < ANIMALS && doc["animal"] != animalName((Animal)kind)) kind++;
+    if (kind == ANIMALS) return refuse("The pet can't be that animal.");
+    become((Animal)kind);
+  }
+  if (doc["hello"] | 0) tellDoodle();
+  if (doc["doodle"].is<std::string>()) {
+    if (const char* wrong = receiveDoodle(doc["doodle"])) return refuse(wrong);
+  }
+  if (JsonObject w = doc["weather"]) {
+    if (const char* wrong = setWeather(w)) return refuse(wrong);
+  }
+  if (doc["hosting"] | false) pageHosts();
+  if ((doc["found"] | false) && hidesOnPage()) findPet(board::now());
+  if (doc["hop"].is<bool>()) {
+    if (doc["hop"]) hopOver(board::now());
+    else hopHome("the window closed");
+  }
+  if (doc["hopping"] | false) hopOn(board::now());
+  if (doc["pat"] | false) patOnComputer(board::now());
+  if (doc["tag"] | false) {         // cursor tag has begun on the page
+    if (cheerful() && !elsewhere()) mood.invite(board::now());
+  }
+  if (doc["tagged"].is<int>()) {    // and is over, after this many seconds
+    int lasted = within(doc["tagged"], 0, 3600);
+    board::log("cursor tag, %d seconds", lasted);
+    if (lasted > board::loadNumber("tag", 0)) board::saveNumber("tag", lasted);
+    if (cheerful()) mood.praise(board::now());
+    kind(1);
+  }
   if (doc["wear"].is<int>()) {
-    Outfit o = (Outfit)within(doc["wear"], 0, 3);
+    Outfit o = (Outfit)within(doc["wear"], 0, (int)Outfit::Season);
     if (!owns(o)) return refuse("That isn't unlocked yet.");
     wear(o);
   }
@@ -86,6 +124,7 @@ void tellState() {
   JsonObject pet = doc["pet"].to<JsonObject>();
   pet["v"] = 1;
   pet["name"] = chosenName;   // empty until someone picks one
+  pet["animal"] = animalName(animal);
   pet["mood"] = moodName(mood.mood());
   pet["computer"] = board::link().computer;
   pet["due"] = card;
@@ -99,8 +138,16 @@ void tellState() {
   set["alarm"] = settings.alarm;
   set["forward"] = settings.forward;
   set["signs"] = settings.signs;
+  if (settings.half < 0) set["south"] = nullptr;   // the page can tell
+  else set["south"] = settings.half == 1;
+  set["birthday"] = settings.birthday;
   pet["focus"] = (focus.left(board::now()) + 999) / 1000;   // seconds to go
   pet["treats"] = treats;
+  pet["letters"] = letters();
+  tellWeather(pet);
+  pet["hiding"] = hidesOnPage() ? 2 : hiding() ? 1 : 0;
+  pet["hop"] = hopState();
+  pet["tag"] = board::loadNumber("tag", 0);   // the longest anyone has kept away
   JsonObject grown = pet["growth"].to<JsonObject>();
   grown["days"] = growth.days();
   grown["next"] = growth.daysToNext();

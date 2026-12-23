@@ -1,6 +1,6 @@
 {
   "name": "Deskpet",
-  "version": "0.16",
+  "version": "0.20",
   "new_install_prompt_erase": true,
   "builds": [
     {

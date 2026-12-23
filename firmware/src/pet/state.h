@@ -6,6 +6,7 @@
 #include "../input.h"
 #include "../name.h"
 #include "ballgame.h"
+#include "calendar.h"
 #include "countdown.h"
 #include "glow.h"
 #include "growth.h"
@@ -27,6 +28,13 @@ extern std::string chosenName;   // empty until someone picks one
 std::string petName();
 void setName(const std::string& name);
 
+enum class Animal : uint8_t { Owl, Fox, Dragon };
+constexpr int ANIMALS = 3;
+extern Animal animal;
+extern bool animalChosen;        // somebody picked one, even if it was the owl
+const char* animalName(Animal a);
+void become(Animal a);           // everything but its looks stays the same
+
 extern Canvas canvas;
 extern MoodEngine mood;
 extern Settings settings;
@@ -39,6 +47,7 @@ extern Countdown timer;
 extern BallGame game;
 extern Growth growth;
 
+extern Date today;
 extern Room room;            // the one on screen
 extern uint32_t roomSince;
 extern bool lampLit;
@@ -46,8 +55,8 @@ extern int treats;           // earned, not yet eaten
 extern uint32_t ateAt;       // when the pet last got a treat, or 0
 extern int card;             // id of the reminder on screen, TIMER_CARD, or 0
 constexpr int TIMER_CARD = -1, QUESTION_CARD = -2, FOCUS_CARD = -3, STRETCH_CARD = -4;   // and the parts of a stretch below that
-enum class Outfit : uint8_t { None, Scarf, Hat, Crown };
-extern Outfit outfit;
+enum class Outfit : uint8_t { None, Scarf, Hat, Crown, Season, Wreath, SunHat, Acorn, Bobble, PartyHat };   // the last five come with the date
+extern Outfit outfit;        // what someone chose
 extern int found;            // the gift the pet is wondering about, or -1
 extern uint32_t askedAt;     // when the pet asked about it, or 0
 extern bool cardFault;       // the memory card stopped working, which makes the pet unwell
@@ -61,7 +70,10 @@ inline bool reached(uint32_t now, uint32_t time) { return (int32_t)(now - time) 
 inline bool isAsleep() { return mood.mood() == Mood::Asleep; }
 bool focusing();             // a focus session is running
 inline Room homeRoom() { return isAsleep() ? Room::Bedroom : focusing() ? Room::Desk : Room::Living; }
-inline bool petIn(Room r) { return !isAsleep() || r == Room::Bedroom; }   // asleep, the pet stays in bed
+bool hiding();               // in a game of hide and seek
+bool away();                 // on the computer, see hop.h
+inline bool elsewhere() { return hiding() || away(); }
+inline bool petIn(Room r) { return !elsewhere() && (!isAsleep() || r == Room::Bedroom); }   // asleep, the pet stays in bed
 
 void gotSomethingDone(bool lastOfTheDay);   // earns a treat and cheers the pet up
 void kind(int points);       // time well spent together

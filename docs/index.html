@@ -3,16 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com">
 <title>Deskpet</title>
-<link rel="icon" href="pictures/content.png">
+<link rel="icon" href="pictures/owl/content.png">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
+<script src="games.js" defer></script>
+<script src="doodles.js" defer></script>
+<script src="weather.js" defer></script>
+<script src="hop.js" defer></script>
 </head>
 <body>
 <main>
   <header>
-    <img id="portrait" src="pictures/asleep.png" width="160" height="160" alt="A small round owl with a pink blossom by one ear">
+    <img id="portrait" src="pictures/owl/asleep.png" width="160" height="160" alt="A small round owl with a pink blossom by one ear">
     <div>
       <h1 class="name">Deskpet</h1>
       <p id="status" role="status">Not connected</p>
@@ -35,12 +39,13 @@
 
   <div id="connected" hidden>
     <section id="naming" hidden>
-      <h2>Give your pet a name</h2>
+      <h2>Meet your pet</h2>
+      <div class="animals" role="group" aria-label="Which animal"></div>
       <form id="firstNaming" class="short">
         <label>Name <input id="firstName" maxlength="12" required autocomplete="off"></label>
         <button class="primary">Save</button>
       </form>
-      <p class="soft">Up to 12 characters. Until then it goes by Deskpet, and you can change the name whenever you like.</p>
+      <p class="soft">Up to 12 characters. Until then it goes by Deskpet. You can change the name and the animal whenever you like.</p>
     </section>
 
     <section id="today">
@@ -108,6 +113,65 @@
           <select id="wearing"></select>
         </label>
       </form>
+      <div id="anotherAnimal" hidden>
+        <div class="animals" role="group" aria-label="Which animal"></div>
+        <p class="soft">Only its looks change. The name, clothes and your days together stay.</p>
+      </div>
+    </section>
+
+    <section id="weather">
+      <h2>Weather</h2>
+      <p id="weatherNow" role="status"></p>
+      <p id="weatherButtons"><button id="checkWeather">Check now</button> <button id="forgetWeather">Forget it all</button></p>
+      <form id="weatherForm" class="grid" autocomplete="off">
+        <label>Wi-Fi network
+          <input id="network" required maxlength="32" autocapitalize="off" spellcheck="false">
+        </label>
+        <label>Wi-Fi password
+          <input id="password" type="password" maxlength="63" autocomplete="new-password">
+        </label>
+        <label>Town
+          <input id="town" required maxlength="60">
+        </label>
+        <label>Degrees
+          <select id="degrees"><option value="0">Celsius</option><option value="1">Fahrenheit</option></select>
+        </label>
+        <label id="townsLabel" class="wide" hidden>Which one?
+          <select id="towns" hidden></select>
+        </label>
+        <p class="wide"><button class="primary">Save</button> <button type="button" id="findTown">Find town</button></p>
+      </form>
+      <p class="soft"><span class="name">Deskpet</span> switches Wi-Fi on for a few seconds, four times a day, and off again. The password goes straight to <span class="name">Deskpet</span> and stays in its chip. Open-Meteo, a free weather service, gets the town you search for and its position to within about 10 km.</p>
+    </section>
+
+    <section id="doodles">
+      <h2>Doodles</h2>
+      <p id="lettersWaiting" class="soft"></p>
+      <canvas id="pad" width="40" height="40" role="img" aria-label="Paper to draw on"></canvas>
+      <div id="swatches"></div>
+      <p><button id="sendDoodle" class="primary">Send</button> <button id="clearPad">Clear</button></p>
+      <p class="soft">To draw one on <span class="name">Deskpet</span>’s own screen, tap the book on the Desk there. It will show up here.</p>
+      <figure id="received" hidden>
+        <canvas id="fromPet" width="40" height="40" role="img" aria-label="A drawing made on the pet"></canvas>
+        <figcaption class="soft">The last one drawn on <span class="name">Deskpet</span>’s screen.</figcaption>
+      </figure>
+    </section>
+
+    <section id="hop">
+      <h2>On your computer</h2>
+      <p class="soft"><span class="name">Deskpet</span> can hop over to a small window that stays on top of your work. It strolls about, and now and then draws you something. Click a drawing to take it down.</p>
+      <p><button id="startHop" class="primary">Hop over</button> <button id="endHop" hidden>Go home</button></p>
+    </section>
+
+    <section id="play">
+      <h2>Cursor tag</h2>
+      <p class="soft">Keep your cursor, or a finger, away from <span class="name">Deskpet</span> for as long as you can. It gets quicker, and crouches just before it leaps.</p>
+      <div id="field">
+        <img id="chaser" data-pose="playful" src="pictures/owl/playful.png" width="80" height="80" alt="">
+        <button id="startTag" class="primary">Play</button>
+      </div>
+      <p id="tagResult" class="soft" role="status"></p>
+      <p class="soft">For hide and seek, tap the cardboard box in the Playroom on <span class="name">Deskpet</span>’s own screen. With this page open, it may hide here too.</p>
     </section>
 
     <section>
@@ -134,12 +198,31 @@
         <label class="check"><input id="led" type="checkbox"> LED light</label>
         <label class="check"><input id="saver" type="checkbox"> Battery saver</label>
       </div>
+      <div class="settings later" id="yearly">
+        <label>Your birthday
+          <select id="birthMonth"><option value="0">Not set</option></select>
+        </label>
+        <label>Day <select id="birthDay"></select></label>
+        <label class="wide">Seasons
+          <select id="south">
+            <option value="0">North of the equator (winter in December)</option>
+            <option value="1">South of the equator (summer in December)</option>
+          </select>
+        </label>
+        <p class="soft wide">The windows follow the seasons, and there is a small party on your birthday. Both stay on <span class="name">Deskpet</span> and go nowhere else.</p>
+      </div>
       <p class="soft" id="soundHelp"><span class="name">Deskpet</span> makes a sound only when touched, when a timer ends, or when an important reminder has waited 3 minutes. Quiet hours are always silent.</p>
       <p class="soft" id="signsHelp">With signs on, <span class="name">Deskpet</span> silently holds up a small sign for a minute after 3 hours at the computer, and once past bedtime. Tap it for a 1-minute stretch, or ignore it.</p>
       <p class="soft">The sunrise alarm brightens the screen and LED over the 10 minutes before. It makes no sound. Touch <span class="name">Deskpet</span> to end it.</p>
       <p class="soft">During quiet hours <span class="name">Deskpet</span> sleeps and the screen goes dark. Set both times the same for no quiet hours.</p>
     </section>
   </div>
+  <button id="peeker" aria-label="Something is peeking out here" hidden><img data-pose="playful" src="pictures/owl/playful.png" width="80" height="80" alt=""></button>
 </main>
+<div id="nest" hidden>
+  <canvas id="sketches" width="52" height="56"></canvas>
+  <p id="nestNote" role="status"></p>
+  <button id="visitor" aria-label="Pat"><img src="pictures/owl/content.png" width="120" height="120" alt=""></button>
+</div>
 </body>
 </html>

@@ -119,6 +119,12 @@ Colour reminderColour(const World& w, const MoodEngine& e, const Settings& s) {
   return dim({0, 40, 50}, t < 2400 ? breath(t, 1200) : 0, lightLimit(w, e.phase(), s));
 }
 
+Colour doodleColour(const World& w, const MoodEngine& e, const Settings& s) {
+  if (!s.led) return {0, 0, 0};
+  uint32_t t = w.now % 4000;
+  return dim({45, 40, 34}, t < 1200 ? breath(t, 600) : 0, lightLimit(w, e.phase(), s));
+}
+
 Colour controlColour(const World& w, const MoodEngine& e, const Settings& s) {
   if (!s.led) return {0, 0, 0};
   return dim({34, 0, 50}, 1000, lightLimit(w, e.phase(), s));

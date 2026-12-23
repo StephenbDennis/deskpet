@@ -9,7 +9,8 @@ const PACKET = 180;                  // bytes per Bluetooth write
 const RETRY_SECONDS = [1, 2, 5, 10, 30];
 const PAIRING_TIME = 60000;          // long enough to type the code
 
-const $ = (id) => document.getElementById(id);
+let nest = null;   // the small window of hop.js, while it is open
+const $ = (id) => document.getElementById(id) ?? nest?.window.document.getElementById(id);   // the small window has some of them
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let called = "Deskpet";              // until someone gives it a name
@@ -35,6 +36,12 @@ const MOODS = {
   unwell: "% feels unwell. Tap the pet to see why.",
 };
 
+const ANIMALS = {
+  owl: ["Owl", "A small round owl with a pink blossom by one ear"],
+  fox: ["Fox", "A small fox with a blue flower by one ear"],
+  dragon: ["Dragon", "A small green dragon with a yellow flower by one horn"],
+};
+
 const NATURES = {
   easygoing: "% is easygoing",
   cuddly: "All that petting has made % cuddly",
@@ -45,7 +52,7 @@ const GIFTS = {
   twirl: "Twirl", "star ball": "Star ball", scarf: "Scarf", somersault: "Somersault", "paper plane": "Paper plane",
   "top hat": "Top hat", juggling: "Juggling treats", vanishing: "Vanishing in smoke", crown: "Crown",
 };
-const OUTFITS = [["", "Nothing"], ["scarf", "Scarf"], ["top hat", "Top hat"], ["crown", "Crown"]];   // in the pet's order
+const OUTFITS = [["", "Nothing"], ["scarf", "Scarf"], ["top hat", "Top hat"], ["crown", "Crown"], ["", "Whatever suits the season"]];   // in the pet's order
 
 // ---------------------------------------------------------------- the two ways to reach the pet
 
@@ -156,9 +163,11 @@ function onLine(line) {
     return;
   }
   if (message.error && !greeting) problem(message.error);   // before that, it is about something an earlier page left behind
+  if (message.doodle) showReceived(message.doodle);
   if (!message.pet) return;
   pet = message.pet;
   called = pet.name || "Deskpet";
+  if (pet.set.south === null) change({ set: { south: isSouthern() } });   // it asks once
   pet.focusEnds = pet.focus ? localSeconds() + pet.focus : 0;
   greeting?.done();
   show();
@@ -219,6 +228,39 @@ async function onLost() {
 }
 
 // ---------------------------------------------------------------- the page
+
+let animal = "owl";
+try {
+  if (Object.hasOwn(ANIMALS, localStorage.animal)) animal = localStorage.animal;   // the last one this browser met
+} catch { /* it may not store anything */ }
+
+function pose(picture, mood) {
+  const src = new URL(`pictures/${animal}/${mood}.png`, location).href;   // in full, because the small window has no address
+  picture.dataset.pose = mood;
+  if (picture.src !== src) picture.src = src;
+}
+
+function showAnimal() {
+  if (Object.hasOwn(ANIMALS, pet?.animal ?? "")) animal = pet.animal;
+  try {
+    localStorage.animal = animal;
+  } catch { /* then it starts as an owl next time */ }
+  document.querySelector("link[rel=icon]").href = `pictures/${animal}/content.png`;
+  document.querySelectorAll("[data-pose]").forEach((picture) => pose(picture, picture.dataset.pose));
+  $("portrait").alt = ANIMALS[animal][1];
+  document.querySelectorAll(".animals button").forEach((button) => button.setAttribute("aria-pressed", button.value === animal));
+  document.querySelectorAll(".animals").forEach((group) => (group.hidden = !pet?.animal));   // there was only the owl before version 0.20
+}
+
+for (const group of document.querySelectorAll(".animals")) {
+  group.append(...Object.entries(ANIMALS).map(([kind, [name]]) => {
+    const button = document.createElement("button"), picture = new Image(80, 80);
+    Object.assign(button, { type: "button", value: kind, onclick: () => change({ animal: kind }) });
+    Object.assign(picture, { src: `pictures/${kind}/content.png`, alt: "" });
+    button.append(picture, name);
+    return button;
+  }));
+}
 
 function problem(text) {
   $("problem").textContent = text;
@@ -295,7 +337,7 @@ function showGrowth(growth) {
   }));
   const waiting = next ? `Something new within ${next === 1 ? "a day" : `${next} days`}, even if you’re busy.` : say("% has learned everything there is to learn.");
   $("next").textContent = waiting;
-  const mine = OUTFITS.map(([gift, name], i) => ({ gift, name, i })).filter(({ gift }) => !gift || gifts.includes(gift));
+  const mine = OUTFITS.map(([gift, name], i) => ({ gift, name, i })).filter(({ gift, i }) => (gift ? gifts.includes(gift) : !i || pet.set.birthday !== undefined));   // no seasons before version 0.17
   $("wardrobe").hidden = mine.length < 2;
   if (document.activeElement === $("wearing")) return;
   $("wearing").replaceChildren(...mine.map(({ name, i }) => new Option(name, i)));
@@ -307,6 +349,7 @@ function showName() {
   document.querySelectorAll(".name").forEach((place) => (place.textContent = called));
   $("naming").hidden = pet?.name !== "";      // only while it has none
   $("rename").hidden = !pet?.name;            // it couldn't be named before version 0.16
+  $("anotherAnimal").hidden = !pet?.name || !pet.animal;
   if (document.activeElement !== $("newName")) $("newName").value = pet?.name ?? "";
 }
 
@@ -329,9 +372,11 @@ function show() {
   $("connect").hidden = on;
   $("connect").disabled = $("cable").disabled = false;
   $("disconnect").hidden = !on;
-  $("status").textContent = on ? say(MOODS[pet.mood] ?? "Connected") : "Not connected";
-  $("portrait").src = `pictures/${on && MOODS[pet.mood] ? pet.mood : on ? "content" : "asleep"}.png`;
-  if (!on) return;
+  $("status").textContent = !on ? "Not connected" : pet.hiding ? say("% is hiding. Look in every room, and on this page.") : say(MOODS[pet.mood] ?? "Connected");
+  showAnimal();
+  pose($("portrait"), on && MOODS[pet.mood] ? pet.mood : on ? "content" : "asleep");
+  $("portrait").classList.toggle("gone", on && Boolean(pet.hiding));
+  if (!on) return hidePeeker(), stopTag(), showLostHop();
 
   $("reminders").replaceChildren(...pet.reminders.map(showReminder));
   $("none").hidden = pet.reminders.length > 0;
@@ -342,7 +387,11 @@ function show() {
   $("treats").textContent = pet.treats ? say(`%’s treat jar holds ${pet.treats}. Tap it in the Playroom to give one.`) : "";
   showGrowth(pet.growth);
   showFocus();
-  const { brightness, led, saver, quietFrom, quietTo, alarm = -1, forward, volume, signs } = pet.set;
+  showGames();
+  showDoodles();
+  showWeather();
+  showHop();
+  const { brightness, led, saver, quietFrom, quietTo, alarm = -1, forward, volume, signs, birthday, south } = pet.set;
   const values = { brightness, quietFrom: clock(quietFrom), quietTo: clock(quietTo) };
   for (const [id, value] of Object.entries(values)) if (document.activeElement !== $(id)) $(id).value = value;
   $("alarmOn").checked = alarm >= 0;
@@ -357,6 +406,13 @@ function show() {
   $("signs").checked = Boolean(signs);
   $("signsLabel").hidden = $("signsHelp").hidden = signs === undefined;
   $("saver").checked = saver;
+  $("yearly").hidden = birthday === undefined;
+  if (birthday !== undefined && !$("yearly").contains(document.activeElement)) {
+    $("birthMonth").value = Math.floor(birthday / 100);
+    $("birthDay").value = birthday % 100 || 1;
+    $("birthDay").disabled = !birthday;
+    $("south").value = Number(Boolean(south));
+  }
   $("brightnessShown").textContent = `${$("brightness").value}%`;
 }
 
@@ -428,6 +484,24 @@ $("brightness").onchange = () => change({ set: { brightness: Number($("brightnes
 for (const id of ["led", "saver", "signs"]) $(id).onchange = () => change({ set: { [id]: $(id).checked } });
 for (const id of ["quietFrom", "quietTo"]) $(id).onchange = () => $(id).value && change({ set: { [id]: minutesOf($(id).value) } });
 
+// Where clocks go forward in October, or that never change them and lie south of the equator.
+function isSouthern() {
+  const offset = (month) => new Date(2025, month, 1).getTimezoneOffset();
+  if (offset(0) !== offset(6)) return offset(0) < offset(6);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+  return /^(Australia|Antarctica)\/|Argentina|Buenos_Aires|Sao_Paulo|Bahia|Brasilia|Cuiaba|Campo_Grande|Montevideo|Asuncion|La_Paz|Lima|Johannesburg|Maseru|Mbabane|Maputo|Harare|Lusaka|Gaborone|Windhoek|Luanda|Lubumbashi|Dar_es_Salaam|Antananarivo|Mauritius|Reunion|Jakarta|Fiji|Tongatapu|Apia|Tahiti|Noumea|Port_Moresby/.test(zone);
+}
+const daysIn = (month) => (month ? new Date(2000, month, 0).getDate() : 31);
+$("birthMonth").append(...Array.from({ length: 12 }, (_, i) => new Option(new Date(2000, i, 1).toLocaleDateString([], { month: "long" }), i + 1)));
+$("birthDay").append(...Array.from({ length: 31 }, (_, i) => new Option(i + 1, i + 1)));
+$("birthMonth").onchange = $("birthDay").onchange = () => {
+  const month = Number($("birthMonth").value), day = Math.min(Number($("birthDay").value) || 1, daysIn(month));
+  $("birthDay").value = day;
+  $("birthDay").disabled = !month;
+  change({ set: { birthday: month ? month * 100 + day : 0 } });
+};
+$("south").onchange = () => change({ set: { south: $("south").value === "1" } });
+
 $("connect").onclick = async () => {
   if (!(await navigator.bluetooth.getAvailability())) return problem("Bluetooth is switched off on this computer.");
   connect(overBluetooth);
@@ -442,6 +516,8 @@ $("disconnect").onclick = () => {
 };
 
 suggestTime();
+showAnimal();
+pose($("portrait"), "asleep");
 if (!navigator.bluetooth) {
   $("connect").hidden = true;
   problem("This browser can’t use Bluetooth. Open this page in Chrome or Edge on a computer, or Chrome on Android.");

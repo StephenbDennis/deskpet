@@ -6,16 +6,23 @@
 #include <stdlib.h>
 
 #include "../board.h"
+#include "decor.h"
+#include "doodles.h"
+#include "hiding.h"
+#include "hop.h"
 #include "control.h"
 #include "helper.h"
 #include "pages.h"
 #include "scene.h"
 #include "sounds.h"
+#include "weather.h"
 #include "web.h"
 
 namespace pet {
 
 std::string chosenName;
+Animal animal = Animal::Owl;
+bool animalChosen = false;
 Canvas canvas;
 MoodEngine mood;
 Settings settings;
@@ -28,6 +35,7 @@ Countdown timer;
 BallGame game;
 Growth growth;
 
+Date today;
 Room room = Room::Living;
 uint32_t roomSince = 0;
 bool lampLit = false;
@@ -180,6 +188,22 @@ void setName(const std::string& name) {
   tellPages = true;
 }
 
+const char* animalName(Animal a) {
+  static const char* const NAMES[ANIMALS] = {"owl", "fox", "dragon"};
+  return NAMES[(int)a];
+}
+
+void become(Animal a) {
+  if (animalChosen && a == animal) return;
+  bool changed = a != animal;
+  animal = a;
+  animalChosen = true;
+  board::saveNumber("animal", (int)a);
+  board::log("animal: %s", animalName(a));
+  if (changed) changeLooks();
+  tellPages = true;
+}
+
 void playWith(Toy t) {
   game.setToy(t);
   board::saveNumber("toy", (int)t);
@@ -210,7 +234,7 @@ namespace {
 
 // ---------------------------------------------------------------- touch
 
-enum class Opens { Nothing, Settings, Fault, Tasks, Timer, NightLight, Reminders, Touchpad, Media, Shortcuts };
+enum class Opens { Nothing, Settings, Fault, Tasks, Timer, NightLight, Reminders, Paper, Letter, Pad, Weather, Touchpad, Media, Shortcuts };
 
 struct Touch {
   board::Point start = {0, 0}, last = {0, 0};
@@ -241,22 +265,35 @@ bool overPet(board::Point p) {
 
 // A tap on something in the room. Returns false if there was nothing there.
 bool tapThing(board::Point p, uint32_t now, Opens& page) {
-  if (CLOCK_AREA.has(p) && world.clock >= 0) {
+  if (card) return false;
+  if (room == Room::Living && party() && CAKE_AREA.has(p)) return tapCake(now), true;
+  if (overWindow(room, p) && hasWeather()) {
+    page = Opens::Weather;
+    return true;
+  }
+  if (CLOCK_AREA.has(p) && world.clock >= 0 && !(room == Room::Playroom && BOX_AREA.has(p))) {
     page = room == Room::Desk && (timer.left(now) || focusing()) ? Opens::Timer : Opens::Reminders;   // whichever it shows
     return true;
   }
   switch (room) {
     case Room::Living:
-      if (!NOTES_AREA.has(p) || !tasks.open()) return false;
-      page = Opens::Tasks;
-      return true;
+      if (paperHere() && PAPER_AREA.has(p)) page = Opens::Paper;
+      else if (NOTES_AREA.has(p) && tasks.open()) page = Opens::Tasks;
+      return page != Opens::Nothing;
     case Room::Desk:
       if (CLIPBOARD_AREA.has(p)) page = Opens::Tasks;
       else if (HOURGLASS_AREA.has(p)) page = Opens::Timer;
+      else if (BOOK_AREA.has(p) && !focusing()) page = Opens::Pad;
       return page != Opens::Nothing;
     case Room::Playroom:
       if (overPet(p)) return false;
-      if (JAR_AREA.has(p)) {
+      if (BOX_AREA.has(p)) {
+        if (hiding()) comeOut("given up");
+        else startHiding(now);
+      } else if (FRAME_AREA.has(p) && hasPicture() && !game.playing()) {
+        page = Opens::Letter;
+      } else if (JAR_AREA.has(p)) {
+        if (treats) comeOut("smelled a treat");
         giveTreat(now);
       } else if (TOYS_AREA.has(p)) {   // the next toy the pet has
         int next = (int)game.toy() + 1;
@@ -283,7 +320,7 @@ bool tapThing(board::Point p, uint32_t now, Opens& page) {
 // Throws the ball if the finger left the glass quickly and in a straight line.
 bool flick(int dx, int dy, uint32_t took) {
   int far = abs(dx) + abs(dy);
-  if (room != Room::Playroom || isAsleep() || took == 0 || took > 500 || far < 40 || touch.travelled > far * 3 / 2) return false;
+  if (room != Room::Playroom || isAsleep() || elsewhere() || took == 0 || took > 500 || far < 40 || touch.travelled > far * 3 / 2) return false;
   float seconds = took / 1000.0f;
   game.flick(finger.at.x / 4.0f - 6, finger.at.y / 4.0f - 6, dx / 4.0f / seconds, dy / 4.0f / seconds);
   return true;
@@ -358,6 +395,10 @@ void tapPet(uint32_t now, Opens& page) {
     return;
   }
   if (m == Mood::Worried && sign != Sign::None) return answerSign(now);
+  if (holdsLetter()) {
+    page = Opens::Letter;
+    return;
+  }
   if (m == Mood::Mischievous && play.on()) return catchPet(now);
   if (m == Mood::Curious && found >= 0) {
     askedAt = now | 1;
@@ -444,6 +485,10 @@ Opens handleTouch(uint32_t now) {
       catchPet(now);
     } else if (took < 600 && play.hiding() && overPet(touch.start)) {   // in front of whatever it hides behind
       catchPet(now);
+    } else if (took < 600 && hiddenAt(touch.start)) {
+      findPet(now);
+    } else if (took < 600 && away() && signHas(touch.start)) {
+      hopHome("called");
     } else if (took < 600 && !tapThing(touch.start, now, page) && petIn(room)) {
       tapPet(now, page);
     }
@@ -452,7 +497,7 @@ Opens handleTouch(uint32_t now) {
 }
 
 void openPage(Opens page) {
-  static const char* const NAMES[] = {"", "settings", "explanation", "tasks", "timer", "night light", "reminders", "touchpad", "media keys", "shortcuts"};
+  static const char* const NAMES[] = {"", "settings", "explanation", "tasks", "timer", "night light", "reminders", "morning paper", "letter", "doodle pad", "weather", "touchpad", "media keys", "shortcuts"};
   board::log("%s opened", NAMES[(int)page]);
   switch (page) {
     case Opens::Settings: showSettings(settings, finger, boot); break;
@@ -461,6 +506,10 @@ void openPage(Opens page) {
     case Opens::Timer: showTimer(); break;
     case Opens::NightLight: showNightLight(); break;
     case Opens::Reminders: showReminders(); break;
+    case Opens::Paper: showPaper(); break;
+    case Opens::Letter: showLetter(); break;
+    case Opens::Pad: showPad(); break;
+    case Opens::Weather: showWeather(); break;
     case Opens::Touchpad: showControls(Tab::Touchpad); break;
     case Opens::Media: showControls(Tab::Media); break;
     case Opens::Shortcuts: showControls(Tab::Shortcuts); break;
@@ -476,7 +525,7 @@ void openPage(Opens page) {
 bool peekaboo(int reading, int usual, uint32_t now) {
   if (!hidingSince) {
     bool sudden = reading > COVERED && usual < COVERED / 2;
-    if (sudden && mood.phase() == Phase::Day && !card && screenOn) hidingSince = now | 1;
+    if (sudden && mood.phase() == Phase::Day && !card && screenOn && !elsewhere()) hidingSince = now | 1;
     return false;
   }
   bool lifted = reading < COVERED / 2;
@@ -504,6 +553,8 @@ void sense(uint32_t now) {
   world.quietFrom = settings.quietFrom;
   world.quietTo = settings.quietTo;
   int64_t t = board::localTime();
+  if (t < REAL_DATE) today = Date();
+  else if (t / 86400 != today.number) today = dateOf(t);
   world.dawn = t < 0 || (dawnSeen && t - dawnSeen < 1800) ? 0 : sunrise(t % 86400, settings.alarm);
   if (smooth >= 0 && !reached(now, nextLight)) return;
   int reading = board::lightSensor();
@@ -544,6 +595,7 @@ void shine(uint32_t now) {
              : world.dawn ? sunriseColour(world.dawn, settings)
              : asking()   ? reminderColour(world, mood, settings)
              : play.on()  ? controlColour(world, mood, settings)
+             : letters() && !isQuiet(world) && !focusing() ? doodleColour(world, mood, settings)
                           : ledColour(world, mood, settings);
   board::led(c.r, c.g, c.b);
 }
@@ -568,7 +620,7 @@ void followRooms(uint32_t now) {
   uint32_t stay = isAsleep() ? MINUTE : 3 * MINUTE;
   bool working = room == Room::Desk && timer.set();
   if (room != homeRoom() && now - lastTouch >= stay && !working) changeRoom(homeRoom() < room ? -1 : 1);
-  mood.setPlaying(room == Room::Playroom);
+  mood.setPlaying(room == Room::Playroom || hiding());
 }
 
 void followGame(uint32_t now) {
@@ -665,8 +717,8 @@ void beForward(uint32_t now) {
 void logStatus() {
   char clock[8] = "not set";
   if (world.clock >= 0) snprintf(clock, sizeof(clock), "%02d:%02d", world.clock / 60 % 24, world.clock % 60);
-  board::log("status: up %u min, %s, room %d, clock %s, darkness %d%%, screen %d, touch chip %s, LED %s, bluetooth %s, free RAM %u KB", (unsigned)(world.now / MINUTE),
-             moodName(mood.mood()), (int)room, clock, world.darkness, level, board::touchFound() ? "fine" : "SILENT", board::ledLit() ? "lit" : "dark", board::linkReport().c_str(), (unsigned)(board::freeMemory() >> 10));
+  board::log("status: up %u min, %s, room %d, clock %s, darkness %d%%, screen %d, touch chip %s, LED %s, bluetooth %s, free RAM %u KB, least stack left %u bytes", (unsigned)(world.now / MINUTE),
+             moodName(mood.mood()), (int)room, clock, world.darkness, level, board::touchFound() ? "fine" : "SILENT", board::ledLit() ? "lit" : "dark", board::linkReport().c_str(), (unsigned)(board::freeMemory() >> 10), (unsigned)board::leastStack());
 }
 
 void backToPet() {   // after something covered the whole screen
@@ -695,6 +747,11 @@ void handleMessages() {   // JSON from the web page, or a word typed over USB
         if (text.substr(6) == soundName((Sound)i)) tryOut((Sound)i);
     } else if (sscanf(text.c_str(), "focus %d", &m) == 1 && m >= 0 && m <= 90) {
       m ? startFocus(m) : endFocus();
+    } else if (sscanf(text.c_str(), "hide %d", &m) == 1 && m >= 0 && m < PLACES) {
+      hideIn(m, world.now);
+    } else if (text.compare(0, 7, "animal ") == 0) {
+      for (int i = 0; i < ANIMALS; i++)
+        if (text.substr(7) == animalName((Animal)i)) become((Animal)i);
     } else if (text.compare(0, 5, "mood ") == 0) {   // shows an emotion for a minute
       for (int i = 0; i < MOODS; i++)
         if (text.substr(5) == moodName((Mood)i)) mood.show((Mood)i, world.now, MINUTE);
@@ -702,7 +759,7 @@ void handleMessages() {   // JSON from the web page, or a word typed over USB
       walkIn((Room)m, 1);
       noteTouch(world.now);
     } else {
-      board::log("commands: status, time 14:20, mood happy, room 2, trick 1, focus 25, sound chirp");
+      board::log("commands: status, time 14:20, mood happy, animal fox, room 2, trick 1, focus 25, sound chirp");
     }
   }
 }
@@ -744,11 +801,16 @@ void run() {
   tasks.load(board::loadText("tasks"));
   treats = board::loadNumber("treats", 0);
   growth.load(board::loadText("growth"));
+  loadDoodles();
+  loadWeather();
   mood.setNature(growth.nature());
-  outfit = (Outfit)(board::loadNumber("outfit", 0) & 3);
-  if (!owns(outfit)) outfit = Outfit::None;
+  int worn = board::loadNumber("outfit", (int)Outfit::Season);
+  outfit = worn >= 0 && worn <= (int)Outfit::Season && owns((Outfit)worn) ? (Outfit)worn : Outfit::None;
   int toy = board::loadNumber("toy", 0);
   if ((toy == 1 && growth.has(Gift::StarBall)) || (toy == 2 && growth.has(Gift::Plane))) game.setToy((Toy)toy);
+  int kind = board::loadNumber("animal", -1);
+  animalChosen = kind >= 0 && kind < ANIMALS;
+  if (animalChosen) animal = (Animal)kind;
   installArt();
   board::log("the last run lasted %d minutes", board::loadNumber("minutes", 0));
 
@@ -758,6 +820,10 @@ void run() {
   drawScene(true);
   board::log("mood: %s", moodName(mood.mood()));
   Mood logged = mood.mood();
+  if (!animalChosen) {   // Left alone, it stays an owl, and asks again another time
+    while (!chooseAnimal(true) && board::link().passkey) showPasskey();
+    backToPet();
+  }
 
   for (;;) {
     board::wait(10);
@@ -811,9 +877,15 @@ void run() {
     followGame(now);
     followFlight(now);
     keepTalking(now);
-    followGrowth(now);
-    showOff(now);
-    beForward(now);
+    followHiding(now);
+    followHop(now);
+    followPaper();
+    if (!elsewhere()) {
+      followParty(now);
+      followGrowth(now);
+      showOff(now);
+      beForward(now);
+    }
     if (timer.unanswered(now) >= 30 * MINUTE) timer.stop();   // nobody was there
     if (mood.mood() != logged) {
       logged = mood.mood();
@@ -823,6 +895,7 @@ void run() {
     }
     followComputer(now);
     followCapsLock();
+    followWeather(now);
     answerPages();
     if (reached(now, nextFrame)) {
       nextFrame = now + FRAME_MS;

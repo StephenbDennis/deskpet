@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "../board.h"
+#include "pages.h"
 #include "sounds.h"
 
 namespace {
@@ -82,6 +83,9 @@ void loadSettings(Settings& s) {
   s.alarm = board::loadNumber("alarm", s.alarm);
   s.forward = board::loadNumber("forward", s.forward);
   s.signs = board::loadNumber("signs", s.signs);
+  s.half = board::loadNumber("half", s.half);
+  s.birthday = board::loadNumber("birthday", 0);
+  if (!validBirthday(s.birthday)) s.birthday = 0;
 }
 
 void saveSettings(const Settings& s, const Settings& before) {
@@ -94,6 +98,8 @@ void saveSettings(const Settings& s, const Settings& before) {
   if (s.alarm != before.alarm) board::saveNumber("alarm", s.alarm);
   if (s.forward != before.forward) board::saveNumber("forward", s.forward);
   if (s.signs != before.signs) board::saveNumber("signs", s.signs);
+  if (s.half != before.half) board::saveNumber("half", s.half);
+  if (s.birthday != before.birthday) board::saveNumber("birthday", s.birthday);
 }
 
 int clockMinutes() {
@@ -101,19 +107,19 @@ int clockMinutes() {
   return t < 0 ? -1 : t % 86400 / 60;
 }
 
-void showSettings(Settings& s, Finger& finger, BootButton& boot) {
-  const Settings before = s;
+namespace {
+
+void drawSettings(const Settings& s) {
   g().fillScreen(PAPER);
   g().setFont(&fonts::DejaVu18);
   g().setTextDatum(textdatum_t::top_left);
   g().setTextColor(INK);
   g().drawString("Settings", 14, 12);
-  std::string name = pet::petName();   // on a name plate
-  g().setFont(&fonts::DejaVu12);
-  if (g().textWidth(name.c_str()) > 112) g().setFont(&fonts::DejaVu9);
-  g().setTextDatum(textdatum_t::top_right);
-  g().setTextColor(SOFT);
-  g().drawString(name.c_str(), 226, 17);
+  std::string name = pet::petName();   // opens the page to pick another animal
+  button(116, 6, 112, 32, "");
+  if (g().textWidth(name.c_str()) > 104) g().setFont(&fonts::DejaVu9);
+  g().drawString(name.c_str(), 172, 22);
+  g().setTextDatum(textdatum_t::top_left);
   for (int row = 0; row < ROWS; row++) {
     int y = TOP + row * ROW;
     g().setFont(&fonts::DejaVu12);
@@ -133,7 +139,13 @@ void showSettings(Settings& s, Finger& finger, BootButton& boot) {
   snprintf(quiet, sizeof(quiet), "Quiet from %02d:%02d to %02d:%02d", s.quietFrom / 60 % 24, s.quietFrom % 60, s.quietTo / 60 % 24, s.quietTo % 60);
   g().drawString(s.quietFrom == s.quietTo ? "No quiet hours" : quiet, 14, TOP + ROWS * ROW - 2);
   button(12, 282, 216, 32, "Done");
+}
 
+}  // namespace
+
+void showSettings(Settings& s, Finger& finger, BootButton& boot) {
+  const Settings before = s;
+  drawSettings(s);
   int heldRow = -1, heldBy = 0;
   uint32_t used = board::now(), repeatAt = 0;
   for (;;) {
@@ -150,6 +162,11 @@ void showSettings(Settings& s, Finger& finger, BootButton& boot) {
     if (finger.pressed) {
       heldRow = -1;
       if (finger.at.y >= 274) break;
+      if (finger.at.y < TOP - 4 && finger.at.x >= 110) {
+        if (pet::chooseAnimal(false)) break;   // to see it
+        drawSettings(s);
+        continue;
+      }
       int row = finger.at.y < TOP - 2 ? -1 : (finger.at.y - TOP + 2) / ROW;
       if (row >= 0 && row < ROWS && finger.at.x >= 110) {
         heldBy = finger.at.x < 172 ? -1 : 1;

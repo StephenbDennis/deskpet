@@ -10,6 +10,7 @@
 #include <fstream>
 #include <map>
 
+#include "../http.h"
 #include "../board.h"
 #include "sim.h"
 
@@ -25,6 +26,10 @@ int backlightNow, ledNow, bluest, lightReading = -1;
 float loudestNow;
 int64_t clockSetAt = -1, clockBase;
 std::vector<std::string> arriving, told;
+board::Lookup wifiGives = board::Lookup::NoNetwork;
+std::string wifiAnswer;
+uint32_t wifiSince = 0;
+bool wifiOn = false;
 board::Link linkNow = {};
 std::map<std::string, std::string> texts;
 std::map<std::string, int> numbers;
@@ -59,11 +64,13 @@ void readInput() {
       line += c;
       continue;
     }
-    int x = 0, y = 0;
+    int x = 0, y = 0, x2 = 0, y2 = 0;
     char name[40];
     if (sscanf(line.c_str(), "!tap %d %d", &x, &y) == 2) steps.push_back({sim::Step::Tap, x, y, 0, ""});
+    else if (sscanf(line.c_str(), "!drag %d %d %d %d", &x, &y, &x2, &y2) == 4) steps.push_back({sim::Step::Drag, x, y, 500, "", x2, y2});
     else if (sscanf(line.c_str(), "!skip %d", &x) == 1) steps.push_back({sim::Step::Skip, 0, 0, x * 1000, ""});
     else if (sscanf(line.c_str(), "!shot %39s", name) == 1) steps.push_back({sim::Step::Shot, 0, 0, 0, name});
+    else if (sscanf(line.c_str(), "!wifi %d %n", &x, &y) == 1) steps.push_back({sim::Step::Wifi, x, 0, 0, "HTTP/1.1 200 OK\r\nDate: Tue, 11 May 2027 13:20:00 GMT\r\n\r\n" + line.substr(y)});
     else arriving.push_back(line);
     line.clear();
   }
@@ -88,6 +95,8 @@ void start(const Body& b, const std::vector<Step>& s, const std::string& f) {
   linkNow = {};
   computer = {};
   failing = 0;
+  wifiOn = false;
+  wifiGives = board::Lookup::NoNetwork;
   atStep = nullptr;
   current = 0;
   clockMs = stepStart = 0;
@@ -126,6 +135,10 @@ int backlight() { return backlightNow; }
 int ledLight() { return ledNow; }
 int mostBlue() { return bluest; }
 float loudest() { return loudestNow; }
+bool everTold(const std::string& message) { return std::find(told.begin(), told.end(), message) != told.end(); }
+bool everToldAbout(const std::string& text) {
+  return std::any_of(told.begin(), told.end(), [&](const std::string& t) { return t.find(text) != std::string::npos; });
+}
 std::string savedText(const std::string& key) { return texts.count(key) ? texts[key] : ""; }
 int saved(const std::string& key, int fallback) { return numbers.count(key) ? numbers[key] : fallback; }
 
@@ -159,6 +172,7 @@ void wait(uint32_t ms) {
   if (s.kind == sim::Step::Computer) linkNow.computer = s.x;
   if (s.kind == sim::Step::Caps) linkNow.capsLock = s.x;
   if (s.kind == sim::Step::Card) body.sdCard = s.x;
+  if (s.kind == sim::Step::Wifi) wifiGives = (Lookup)s.x, wifiAnswer = s.name;
   current++;
   stepStart = clockMs;
   if (atStep) atStep(current);
@@ -320,6 +334,20 @@ bool writeFile(const char* path, const std::vector<uint8_t>& data) {
 }
 
 uint32_t freeMemory() { return 200 << 10; }
+void lookUp(const std::string& network, const std::string& password, const std::string& host, const std::string& path) {
+  log("wifi on: %s, %s password, %s%s", network.c_str(), password.empty() ? "no" : password == "correct horse" ? "the right" : "a wrong", host.c_str(), path.c_str());
+  wifiOn = true;
+  wifiSince = clockMs;
+}
+Lookup lookedUp(std::string& answer, int64_t& utc) {
+  if (!wifiOn) return Lookup::None;
+  if (clockMs - wifiSince < 4000) return Lookup::Busy;
+  wifiOn = false;
+  if (wifiGives == Lookup::Fine) return readAnswer(wifiAnswer, answer, utc) ? Lookup::Fine : Lookup::NoAnswer;
+  return wifiGives;
+}
+
+uint32_t leastStack() { return 4096; }
 
 SdReport checkSd() {
   if (!body.sdCard) return {};

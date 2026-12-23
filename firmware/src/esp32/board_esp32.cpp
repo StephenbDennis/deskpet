@@ -365,6 +365,7 @@ bool writeFile(const char* path, const std::vector<uint8_t>& data) {
 }
 
 uint32_t freeMemory() { return ESP.getFreeHeap(); }
+uint32_t leastStack() { return uxTaskGetStackHighWaterMark(nullptr); }
 
 SdReport checkSd() {
   SdReport r = {};

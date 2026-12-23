@@ -8,6 +8,8 @@ constexpr int CARD_ROWS = 48;   // while a card is up, the pet stands on it, thi
 
 void installArt();              // puts the animations on the memory card, or uses the built-in ones
 void drawScene(bool everything = false);
+void changeLooks();             // The pet has become another animal, in a puff of smoke
+void drawPortrait(Animal a, int x, int y);   // straight to the screen, 80 pixels wide and high
 void walkIn(Room r, int from);  // The pet follows you to a room, from the left (-1) or right (1)
 int petX();
 void placePet(int x);
@@ -17,6 +19,8 @@ constexpr int TRICKS = 7;
 void perform(Trick t);
 bool performing();
 bool cheerful();                // in the mood for tricks
+
+void drawHead(int x, int y, bool blink);   // the pet, wherever that is, as it peeks out
 
 bool lift();                    // a finger picks the pet up; false if the pet would rather not
 void carry(board::Point p);
