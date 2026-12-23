@@ -40,7 +40,7 @@ void followVisit(uint32_t now) {
 
 // Pulling the cursor. The page says how far it still is to a spot inside the window, ten
 // times a second. Each time the pet goes at most half of that, so it can't overshoot.
-constexpr uint32_t STALE = 400, LONGEST = 3000, BREATHER = 6000;   // without word, in one go, and before the next
+constexpr uint32_t STALE = 400, LONGEST = 10000, BREATHER = 1500;   // without word, in one go, and before the next
 constexpr float FARTHEST = 400, SPEED = 140;                       // in pixels, and pixels a second
 bool holding = false, tired = false;
 float toX = 0, toY = 0;
@@ -50,7 +50,7 @@ void followPull(uint32_t now) {
   followed = now;
   if (tired && now - ended >= BREATHER) tired = false;
   if (!holding) return;
-  if (place != Place::Window || silenced || finger.down || !control.ready() || now - asked >= STALE || now - began >= LONGEST) return releaseCursor();
+  if (place != Place::Window || silenced || !pace() || finger.down || !control.ready() || now - asked >= STALE || now - began >= LONGEST) return releaseCursor();
   const float far = hypotf(toX, toY), step = fminf(far, SPEED * (now - moved) / 1000);
   moved = now;
   if (far < 0.5f) return;
@@ -106,7 +106,7 @@ bool pulling() { return holding; }
 
 void pullCursor(float x, float y) {
   const uint32_t now = board::now();
-  if (place != Place::Window || silenced || finger.down || !control.ready() || !(hypotf(x, y) <= FARTHEST)) return;
+  if (place != Place::Window || silenced || !pace() || finger.down || !control.ready() || !(hypotf(x, y) <= FARTHEST)) return;
   if (!holding) {
     if (now - followed > 200) return;    // a page covers the pet
     if (control.active() || tired) return;

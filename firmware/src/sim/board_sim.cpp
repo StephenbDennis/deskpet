@@ -180,7 +180,7 @@ void wait(uint32_t ms) {
 }
 
 void log(const char* format, ...) {
-  char line[240];
+  char line[300];
   va_list args;
   va_start(args, format);
   vsnprintf(line, sizeof(line), format, args);
@@ -315,6 +315,15 @@ void send(const std::string& message) {
 
 std::string loadText(const char* key) { return texts.count(key) ? texts[key] : ""; }
 void saveText(const char* key, const std::string& text) { texts[key] = text; }
+
+void startFresh() {
+  texts.clear();
+  numbers.clear();
+  log("cleared, restarting");
+  if (!serving) throw sim::ScriptEnded();
+  fflush(stdout);
+  execl("/proc/self/exe", "program", "serve", "new", nullptr);
+}
 
 int loadNumber(const char* key, int fallback) { return sim::saved(key, fallback); }
 void saveNumber(const char* key, int value) { numbers[key] = value; }

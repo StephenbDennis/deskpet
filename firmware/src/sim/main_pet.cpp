@@ -27,6 +27,8 @@
 #include "../pet/forecast.h"
 #include "../pet/growth.h"
 #include "../pet/hiding.h"
+#include "../pet/hop.h"
+#include "../pet/light.h"
 #include "../pet/pet.h"
 #include "../pet/pets.h"
 #include "../pet/reminders.h"
@@ -172,17 +174,69 @@ void darkRoomWithoutClock() {
 }
 
 void nightWithoutClock() {
-  live({light(800), skip(11), light(0), skip(2)});
+  live({light(0), skip(2), light(800), skip(13), light(0), skip(2)});
   expect(sim::moods() == Moods({"content", "sleepy", "asleep", "content"}), "without a clock, a dark room is night and light is morning");
 }
 
+// Behind the small opening of a case, a bright room reads what a dusky one does without.
+void insideTheCase() {
+  std::vector<Step> day = {light(1100), skip(8 * 60)};
+  live(day);
+  expect(onlyGentle(sim::moods()) && !felt("sleepy") && !felt("asleep"), "a whole day of dim light is not taken for a night");
+}
+
+void learnsTheCase() {
+  live({light(1100), skip(20), light(2700), skip(15), light(1100), skip(6), command("status"), pause(100)});
+  expect(sim::moods() == Moods({"content", "sleepy", "asleep", "content"}), "in a case, it learns from the first evening what dark is");
+  expect(sim::since("mood: asleep").find("light 1100 of 1100 to 2700, darkness 0%") != std::string::npos && abs(sim::saved("brightest", -1) - 1100) < 10 && sim::saved("darkest", -1) > 2600, "and keeps it");
+}
+
+void remembersTheCase() {
+  board::saveNumber("brightest", 1100), board::saveNumber("darkest", 2700);
+  live({light(2700), skip(11.5), command("status"), pause(100)});
+  expect(sim::moods().back() == "asleep" && sim::logged("darkness 100%"), "so after a power cut it knows at once");
+}
+
+void roomLight() {
+  uint32_t now = 5000;
+  auto live = [&](RoomLight& room, int reading, double hours) {
+    for (uint32_t end = now + (uint32_t)(hours * 3600000); (int32_t)(now - end) < 0; now += 1000) room.learn(now, reading);
+  };
+  RoomLight bare;   // the sensor without a case
+  live(bare, 0, 5);
+  expect(!bare.known() && bare.darkness(0) == -1, "a room it has only seen in the light isn't known yet");
+  live(bare, 400, 1);
+  expect(!bare.known(), "nor does a cloud make it dark");
+  live(bare, 3000, 8);
+  expect(bare.known() && bare.darkness(0) == 0 && bare.darkness(3000) == 100 && bare.darkness(5000) == 100 && bare.darkness(800) < 40, "after one night it is, and lamplight is no longer dark");
+  const int darkest = bare.darkest();
+  live(bare, 0, 1);
+  live(bare, 4095, 4 / 3600.0);   // four seconds
+  expect(bare.darkest() == darkest, "a finger on the sensor teaches nothing");
+  now += 120000;     // a page was open, and a hand is still there
+  bare.learn(now, 4095);
+  expect(bare.darkest() == darkest, "not even just after a page closes");
+  RoomLight moved;   // posted in a box, and then in a room where nights aren't that dark
+  live(moved, 200, 1);
+  live(moved, 4000, 30);
+  for (int day = 0; day < 6; day++) live(moved, 200, 16), live(moved, 1600, 8);
+  printf("  after six days: %d to %d\n", moved.brightest(), moved.darkest());
+  expect(moved.darkness(1600) >= 90 && moved.darkness(200) == 0, "within a week it forgets a darker place");
+  const int before = moved.darkest();
+  live(moved, 200, 24 * 14);
+  expect(moved.darkest() > before - 100 && moved.darkness(200) == 0, "two weeks with the light on don't make it forget the dark");
+  live(moved, 1600, 24 * 14);
+  expect(moved.brightest() < 300 && moved.darkness(1600) >= 90, "nor two weeks without the light");
+}
+
 void settingsPage() {
-  live({light(0), command("time 14:20"), OPEN_SETTINGS, shot("09-settings"), tap(140, 62), tap(140, 62), tap(140, 99), tap(220, 136), tap(180, 210),
-        tap(180, 247), shot("10-settings-changed"), tap(120, 297), pause(2000)});
+  live({light(0), command("time 14:20"), OPEN_SETTINGS, shot("09-settings"), tap(140, 58), tap(140, 58), tap(140, 90), tap(220, 122), tap(220, 122), tap(220, 154), tap(180, 218),
+        tap(180, 250), shot("10-settings-changed"), tap(120, 297), pause(2000)});
   expect(sim::saved("brightness", 100) == 80, "brightness is saved");
   expect(sim::saved("volume", 40) == 30 && sim::count("sound: chirp") == 1, "so is the volume, with a chirp to hear it by");
   expect(sim::saved("led", 1) == 0 && sim::ledLight() == 0, "the LED can be switched off");
   expect(sim::saved("saver", 0) == 1, "battery saver is saved");
+  expect(sim::saved("activity", 5) == 7, "so is how active the pet is");
   expect(board::localTime() % 86400 / 60 == 15 * 60 + 20, "the clock can be set by hand");
   expect(sim::moods() == Moods({"content"}), "opening the settings is not a poke or a stroke");
 }
@@ -656,7 +710,7 @@ void ignoredAndGrowing() {
   int bond = 0, days = 0;
   sscanf(sim::savedText("growth").c_str(), "1 %d %d", &bond, &days);
   expect(days == 4 && bond == 40, "days together count without a touch");
-  expect(onlyGentle(sim::moods()) && !sim::logged("new:") && !sim::logged("trick"), "and the pet doesn't call for attention over it");
+  expect(onlyGentle(sim::moods()) && !sim::logged("new:") && sim::count("trick") == sim::count("a trick unasked"), "and the pet doesn't call for attention over it");
 }
 
 void newTrick() {
@@ -804,22 +858,48 @@ void roughHandling() {
   expect(shy == 8 && cuddly == 0, "rough handling makes the pet a little shyer");
 }
 
+// From eight in the morning to six in the evening, with nobody around. How many places it was in.
+int leftAlone(int activity) {
+  static std::vector<int> places;
+  places.clear();
+  std::vector<Step> steps = {light(0), command("time 08:00"), command("{\"set\":{\"activity\":" + std::to_string(activity) + "}}")};
+  for (int i = 0; i < 120; i++) steps.push_back(skip(5));
+  begin(steps, "");
+  sim::onStep([](size_t) { places.push_back(pet::petX()); });
+  try { runPet(); } catch (sim::ScriptEnded&) {}
+  int moves = 0;
+  for (size_t i = 6; i < places.size(); i++) moves += places[i] != places[i - 1];
+  printf("  activity %d: %d tricks and %d invitations in 10 hours, moved %d times of %d\n", activity, sim::count("a trick unasked"), sim::count("an invitation"), moves, (int)places.size() - 6);
+  return moves;
+}
+
 void startsNothing() {
-  live({light(0), command("time 08:00"), skip(12 * 60)});
-  expect(!sim::logged("unasked") && !sim::logged("invitation"), "at first, the pet starts nothing");
+  const int moves = leftAlone(0);
+  expect(!sim::logged("unasked") && !sim::logged("invitation") && moves <= 2, "at 0, the pet starts nothing, and only moves to settle down for a daydream");
+}
+
+void startsLittle() {
+  leftAlone(1);
+  int n = sim::count("a trick unasked");
+  expect(n >= 1 && n <= 2 && !sim::logged("invitation"), "at 1, a trick or two a day");
 }
 
 void startsSome() {
-  live({light(0), command("time 08:00"), command("{\"set\":{\"forward\":1}}"), skip(38 * 60)});
+  const int moves = leftAlone(5);
   int n = sim::count("a trick unasked");
-  expect(n >= 2 && n <= 4 && !sim::logged("invitation"), "on Some, a wave or trick twice a day at most");
-  expect(!felt("playful"), "and no invitations");
+  expect(n >= 5 && n <= 10 && moves > 50, "at 5, a trick an hour at most, and strolls in between");
+  expect(!felt("playful") && !sim::logged("invitation") && !sim::logged("sound:"), "without inviting anybody, or a sound");
 }
 
 void startsPlay() {
-  live({light(0), command("time 08:00"), command("{\"set\":{\"forward\":2}}"), skip(10 * 60)});
-  int n = sim::count("an invitation");
-  expect(n >= 5 && n <= 10 && sim::count("unasked") <= 2, "on Playful, one invitation an hour at most");
+  leftAlone(10);
+  int n = sim::count("a trick unasked"), asked = sim::count("an invitation");
+  expect(n >= 25 && n <= 66 && asked >= 5 && asked <= 22 && !sim::logged("sound:"), "at 10, it is up to something all day, and asks you to play, still in silence");
+}
+
+void activityLimits() {
+  live({light(0), command("time 14:20"), command("{\"set\":{\"activity\":99}}"), pause(200), command("{\"set\":{\"activity\":-4}}"), pause(200), command("{\"set\":{\"activity\":\"lots\"}}"), pause(200)});
+  expect(sim::everToldAbout("\"pace\":15") && sim::everToldAbout("\"activity\":10") && told("\"activity\":0") && told("\"pace\":0") && sim::saved("activity", 5) == 0, "the scale ends at 0 and 10");
 }
 
 void acceptsInvitation() {
@@ -1131,7 +1211,7 @@ void timesKept() {
 
 void neverUnasked() {
   grown(20, 0);
-  live({light(0), clockAt(TUESDAY), command("{\"set\":{\"forward\":2}}"), computer(true), skip(24 * 60)});
+  live({light(0), clockAt(TUESDAY), command("{\"set\":{\"activity\":10}}"), computer(true), skip(24 * 60)});
   expect(sim::logged("a trick unasked") && sim::logged("invitation") && !sim::logged("sound:"), "left alone for a day, the pet never makes a sound");
 }
 
@@ -1141,7 +1221,7 @@ void quietAtNight() {
 }
 
 void quietWithoutClock() {
-  live({light(800), skip(11), POKE, POKE, POKE, POKE, POKE, pause(500)});
+  live({light(0), skip(2), light(800), skip(13), POKE, POKE, POKE, POKE, POKE, pause(500)});
   expect(felt("grumpy") && !sim::logged("sound: hmph"), "nor in a dark room when the time is unknown");
 }
 
@@ -1489,6 +1569,33 @@ void threePets() {
     house();
     live(joined({{light(0), command("time 14:20")}, OPEN_PETS, {REMOVE_FIRST, pause(300), OPEN_IT, pause(700), shot("l8-parcel-again"), OPEN_IT, pause(200), FOX, pause(200)}, typed("Rusty"), {NAMED, pause(600), NOT_NOW, pause(300), command("{\"hello\":1}"), pause(100)}}));
     expect(sim::saved("animal", -1) == 1 && sim::savedText("name") == "Rusty" && told("\"name\":\"Rusty\",\"animal\":\"fox\",\"days\":0"), "without any pet, the next parcel comes at once");
+  });
+  const Step FRESH = tap(60, 303);
+  const std::vector<Step> LIVED_IN = {light(0), clockAt(TUESDAY), command("{\"adopt\":{\"animal\":\"dragon\",\"name\":\"Basil\"}}"), pause(500), OPEN_IT, pause(300), task("Water the plant"), remind(TUESDAY + 9000, "Tea"), command("{\"set\":{\"activity\":9,\"birthday\":504}}"),
+                                       command("{\"weather\":{\"network\":\"Home\",\"password\":\"correct horse\",\"place\":\"Town\",\"lat\":51.5,\"lon\":-0.1}}"), pause(500)};
+  apart([&] {
+    house();
+    live(joined({LIVED_IN, OPEN_PETS, {FRESH, pause(300), shot("n0-start-fresh"), NOT_NOW, pause(300), FRESH, pause(300), OPEN_IT, pause(300), shot("n1-really"), OPEN_IT, pause(300), shot("n2-kept"), FRESH, pause(300), OPEN_IT, pause(21000)}}));
+    expect(!sim::logged("starts fresh") && petCount() == 2 && sim::savedText("wifiKey") == "correct horse" && sim::saved("activity", 5) == 9, "starting fresh asks twice, with the buttons swapped, and silence means no");
+  });
+  apart([&] {
+    house();
+    live(joined({LIVED_IN, OPEN_PETS, {FRESH, pause(300), OPEN_IT, pause(300), NOT_NOW, pause(3000)}}));
+    expect(sim::logged("cleared, restarting") && sim::everTold("{\"fresh\":true}") && petCount() == 0, "then every pet is gone");
+    bool empty = true;
+    for (const char* key : {"name", "name1", "growth", "growth1", "wifi", "wifiKey", "place", "tasks", "reminders", "doodle", "picture"}) empty &= sim::savedText(key).empty();
+    for (const char* key : {"animal", "animal1", "activity", "birthday", "lat", "treats", "pet"}) empty &= sim::saved(key, -99) == -99;
+    expect(empty, "with everything else it knew, the Wi-Fi password first of all");
+    kindOfPet = -1;
+    live({light(0), pause(1500), shot("n3-parcel")});
+    expect(!pet::animalChosen, "and the next thing is a parcel");
+  });
+  apart([&] {
+    house();
+    live(joined({LIVED_IN, {command("{\"fresh\":true}"), command("{\"fresh\":\"yes\"}"), command("{\"fresh\":1}"), pause(500), command("{\"hello\":1}"), pause(100)}}));
+    expect(!sim::logged("starts fresh") && petCount() == 2, "no stray message can do it");
+    live({light(0), pause(500), command("{\"fresh\":\"everything\"}"), pause(500)});
+    expect(sim::logged("cleared, restarting") && petCount() == 0, "but the web page can");
   });
   apart([&] {
     house();
@@ -2184,9 +2291,26 @@ void cursorInWindow() {
   });
   apart([] {
     std::vector<Step> steps;
-    for (int i = 0; i < 27; i++) steps.push_back(pull(i % 2 ? 100 : -100));
-    live(visiting(steps));   // eight seconds
-    expect(sim::count("pulls the cursor") == 1 && sim::since("lets go of the cursor").find("pulls the cursor") == std::string::npos, "it pulls for 3 seconds at most, and then takes a break, whatever the window says");
+    for (int i = 0; i < 36; i++) steps.push_back(pull(i % 2 ? 100 : -100));   // about eleven seconds
+    static uint32_t from, to;
+    from = to = 0;
+    begin(visiting(steps));
+    sim::onStep([](size_t) {
+      if (!from && pet::pulling()) from = board::now();
+      if (pet::pulling() && !sim::logged("lets go of the cursor")) to = board::now();
+    });
+    try { runPet(); } catch (sim::ScriptEnded&) {}
+    printf("  held on for %.1f s\n", (to - from) / 1000.0);
+    expect(to - from > 9000 && to - from <= 10000 && sim::count("lets go of the cursor") >= 1, "it pulls for 10 seconds at most, whatever the window says");
+    expect(sim::since("lets go of the cursor").find("pulls the cursor") == std::string::npos, "and then takes a break");
+  });
+  apart([] {
+    live(visiting({pull(100), pause(1000), NO_PULL, pause(1600), pull(100), pause(500)}));
+    expect(sim::count("pulls the cursor") == 2, "but a short one");
+  });
+  apart([] {
+    live(visiting({command("{\"set\":{\"activity\":0}}"), pull(100), pull(100), pause(500), command("{\"set\":{\"activity\":1}}"), pull(100), command("{\"set\":{\"activity\":0}}"), pause(500)}));
+    expect(sim::count("pulls the cursor") == 1 && sim::count("lets go of the cursor") == 1 && sim::pc().x <= 50, "with its activity at 0 it leaves the cursor alone");
   });
   apart([] {
     live({light(0), command("time 14:20"), computer(true), pause(3000), pull(100), pull(100), pause(500), HOP, pause(1000), command("{\"hop\":false}"), pause(500), pull(100), pull(100), pause(500)});
@@ -2400,7 +2524,7 @@ void noReception() {
 
 void neverByItself() {
   grown(20, 0);
-  live({light(0), clockAt(TUESDAY), command("{\"set\":{\"forward\":2}}"), computer(true), caps(true), pause(500), caps(false), POKE, stroke(3000), command("room 1"), POKE, command("room 2"), pause(2000), POKE,
+  live({light(0), clockAt(TUESDAY), command("{\"set\":{\"activity\":10}}"), computer(true), caps(true), pause(500), caps(false), POKE, stroke(3000), command("room 1"), POKE, command("room 2"), pause(2000), POKE,
         command("room 3"), pause(2000), drag(120, 200, 180, 60, 150), pause(2000), command("room 4"), pause(2000), POKE, stroke(2000), OPEN_SETTINGS, tap(120, 297), skip(24 * 60)});
   expect(sim::logged("computer connected") && !sim::logged("pc:") && !sim::pc().moves && !sim::pc().wheel, "nothing else the pet does ever moves the mouse or presses a key");
 }
@@ -2507,7 +2631,7 @@ const struct {
 } SCENARIOS[] = {
     {"Daytime", daytime}, {"Grumpiness passes", grumpinessPasses}, {"Slow pokes", slowPokes}, {"Ignored for a day", ignoredForADay},
     {"Night", night}, {"Night, touched", nightPeek}, {"Woken up", wokenUp}, {"Tucked in", tuckedIn},
-    {"Dark for a moment", darkRoomWithoutClock}, {"Night without a clock", nightWithoutClock}, {"Settings", settingsPage},
+    {"Dark for a moment", darkRoomWithoutClock}, {"Night without a clock", nightWithoutClock}, {"In a case", insideTheCase}, {"In a case at night", learnsTheCase}, {"In a case, restarted", remembersTheCase}, {"Learns its room", roomLight}, {"Settings", settingsPage},
     {"Settings left open", settingsClose}, {"LED off", ledSwitch}, {"LED on again", ledSwitchBack}, {"LED stays off", ledStaysOff}, {"Battery saver", batterySaver}, {"Battery saver, touched", batterySaverWakes},
     {"Reminder", reminderDone}, {"Reminder, first minute", reminderWaitsAMinute}, {"No reminder", noReminder}, {"Reminder, touched early", reminderTouch},
     {"Reminder, ignored", reminderIgnored}, {"Reminder, later", reminderLater}, {"Reminder, returning", reminderLaterReturns},
@@ -2525,7 +2649,7 @@ const struct {
     {"Question ignored", questionIgnored}, {"Never asked", neverAsked}, {"Said no", saidNo}, {"New toy", newToy}, {"Paper plane", planeGame},
     {"Toys fly", toysFly}, {"Every trick", everyTrick}, {"Outfits", outfitsEverywhere}, {"Not unlocked", notYours}, {"High five", highFive},
     {"Tickling", tickling}, {"Short pat", shortPat}, {"Cuddly", cuddly}, {"Not yet cuddly", notYetCuddly}, {"Cheeky", cheeky}, {"Shy", shy}, {"Rough handling", roughHandling},
-    {"Starts nothing", startsNothing}, {"Starts some", startsSome}, {"Starts play", startsPlay}, {"Accepts", acceptsInvitation},
+    {"Starts nothing", startsNothing}, {"Starts little", startsLittle}, {"Activity limits", activityLimits}, {"Starts some", startsSome}, {"Starts play", startsPlay}, {"Accepts", acceptsInvitation},
     {"New at night", surpriseAtNight},
     {"Picked up", pickedUp}, {"Picked up everywhere", pickedUpEverywhere}, {"Left asleep", notPickedUp}, {"Too grumpy", grumpyNotPickedUp},
     {"Interrupted", interruptedCarry}, {"Dizzy", dizzy}, {"Not dizzy", notDizzy}, {"Not dizzy asleep", dizzyAsleep}, {"First times", firstTimes},
@@ -2556,7 +2680,8 @@ int main(int argc, char** argv) {
   std::filesystem::create_directories(OUT);
   if (argc > 1 && std::string(argv[1]) == "serve") {   // for testing the web page against
     sim::serve();
-    if (argc > 2) board::saveText("growth", argv[2]);
+    if (argc > 2 && std::string(argv[2]) == "new") kindOfPet = -1;
+    else if (argc > 2) board::saveText("growth", argv[2]);
     live({light(0)});
     return 0;
   }

@@ -13,7 +13,7 @@ struct Settings {
   bool signs = true;      // a sign after 3 hours at the computer, and at bedtime
   int half = -1;          // of the world, for the seasons: 0 north, 1 south, or -1 until the web page says
   int birthday = 0;       // month * 100 + day, or 0
-  int forward = 0;        // what the pet starts unasked: nothing, a wave now and then, or invitations to play
+  int activity = 5;       // how often the pet does something by itself, from 0 (never) to 10
 };
 
 struct Colour {

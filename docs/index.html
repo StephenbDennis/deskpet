@@ -192,7 +192,7 @@
       <h2>On your computer</h2>
       <p class="soft"><span class="name">Deskpet</span> can hop over to a small window that stays on top of your work. It strolls about, plays, does tricks, has a cup of tea, and now and then draws you something. Click a drawing to take it down.</p>
       <p class="soft">Click an empty spot to throw it a ball, or pick it up and drop it. It’s happy by itself too.</p>
-      <p class="soft">Move your cursor into its window and it comes over to play. Sometimes it grabs the cursor and pulls it along. Pull back to win. Outside its window it never touches the cursor.</p>
+      <p class="soft">Whenever your cursor is in its window, <span class="name">Deskpet</span> may grab it and run around with it for up to 10 seconds. Pull harder to win, or click to make it let go. Outside its window it never touches the cursor, and once you’ve been gone for 3 minutes it leaves it alone, so your computer can still lock itself.</p>
       <p><button id="startHop" class="primary">Hop over</button> <button id="endHop" hidden>Go home</button></p>
     </section>
 
@@ -219,6 +219,10 @@
         </label>
         <label>Quiet from <input id="quietFrom" type="time" required></label>
         <label>Quiet until <input id="quietTo" type="time" required></label>
+        <label class="wide" id="activityLabel">How active <span class="name">Deskpet</span> is: <output id="activityShown" for="activity"></output>
+          <input id="activity" type="range" min="0" max="10" step="1" aria-describedby="activityHelp">
+        </label>
+        <p class="soft wide" id="activityHelp"></p>
         <label class="wide" id="forwardLabel">Without being asked, <span class="name">Deskpet</span> may
           <select id="forward">
             <option value="0">Do nothing</option>
@@ -254,6 +258,7 @@
         <ul id="petList" class="list"></ul>
         <p><button id="newPet">New pet</button></p>
         <p id="petsNote" class="soft"></p>
+        <div id="fresh"></div>
       </details>
     </section>
   </div>

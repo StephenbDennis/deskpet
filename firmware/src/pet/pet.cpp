@@ -13,6 +13,7 @@
 #include "hiding.h"
 #include "hop.h"
 #include "intro.h"
+#include "light.h"
 #include "control.h"
 #include "helper.h"
 #include "pages.h"
@@ -63,13 +64,20 @@ uint32_t randomBelow(uint32_t n) {
   return s % n;
 }
 
+int pace() {
+  static const int PACES[] = {0, 400, 280, 200, 140, 100, 70, 50, 35, 25, 15};   // percent of the usual time, by activity
+  return PACES[settings.activity < 0 ? 0 : settings.activity > 10 ? 10 : settings.activity];
+}
+
+uint32_t paced(uint32_t ms) { return pace() ? ms / 100 * pace() : UINT32_MAX; }
+
 namespace {
 
 constexpr uint32_t FRAME_MS = 40;
 constexpr int EDGE = 40;        // swipes down that start above this open the settings
 constexpr int SIDE = 24;        // swipes that start this close to a side change rooms
 constexpr int MOVED = 24;       // pixels before a touch counts as a stroke
-constexpr int COVERED = 600;    // light sensor reading under a finger
+constexpr int COVERED = 500;    // how much more the light sensor reads under a finger
 constexpr uint32_t PICKED_UP = 600;            // a finger resting on the pet this long, in milliseconds
 constexpr float DIZZY_AFTER = 2.5f * 6.2832f;   // circling this far around the pet, in radians
 constexpr int RUB = 600;        // pixels a second; faster than this tickles
@@ -81,6 +89,8 @@ int level = 0;
 uint32_t lampOffAt = 0;         // The pet puts the lamp out after getting into bed
 uint32_t hidingSince = 0;       // peekaboo, or 0
 int64_t dawnSeen = 0;           // the sunrise alarm was noticed at this time
+RoomLight roomLight;
+int lightReading = 0;           // averaged over a few seconds
 
 // ---------------------------------------------------------------- growing
 
@@ -522,11 +532,11 @@ void openPage(Opens page) {
 // somewhere else when the finger lifts. Returns true if it just got dark for good.
 bool peekaboo(int reading, int usual, uint32_t now) {
   if (!hidingSince) {
-    bool sudden = reading > COVERED && usual < COVERED / 2;
+    bool sudden = reading > usual + COVERED && world.darkness < 40;
     if (sudden && mood.phase() == Phase::Day && !card && screenOn && !elsewhere()) hidingSince = now | 1;
     return false;
   }
-  bool lifted = reading < COVERED / 2;
+  bool lifted = reading < usual + COVERED / 2;
   if (!lifted && now - hidingSince < 4000) return false;
   if (lifted) {
     placePet(randomBelow(20));
@@ -557,10 +567,14 @@ void sense(uint32_t now) {
   if (smooth >= 0 && !reached(now, nextLight)) return;
   int reading = board::lightSensor();
   if (smooth < 0 || peekaboo(reading, smooth / 16, now)) smooth = reading * 16;
-  if (!hidingSince) smooth += reading - smooth / 16;   // averaged over a few seconds
+  if (!hidingSince) {
+    smooth += reading - smooth / 16;
+    roomLight.learn(now, reading);
+  }
   nextLight = now + 200;
-  int darkness = smooth / 16 / 8;                      // about 800 is a covered sensor
-  world.darkness = darkness > 100 ? 100 : darkness;
+  lightReading = smooth / 16;
+  world.darkness = roomLight.darkness(lightReading);
+  if (world.darkness < 0) world.darkness = isQuiet(world) ? 100 : 0;   // it doesn't know the room yet, so it goes by the clock
 }
 
 // The alarm wakes the pet, and any touch ends it.
@@ -695,20 +709,19 @@ void showOff(uint32_t now) {
   }
 }
 
-// What the pet starts unasked, if the settings allow it: a wave or trick at most twice a
-// day, or an invitation to play at most once an hour. Always silent.
-void beForward(uint32_t now) {
-  static uint32_t waves[2] = {}, invited = 0;
+// What the pet starts unasked: a wave or a trick, and in the upper half of the scale now and
+// then an invitation to play. Always silent, and only while nobody needs it.
+void beActive(uint32_t now) {
+  static uint32_t tricked = 0, invited = 0;
   bool free = mood.mood() == Mood::Content && mood.phase() == Phase::Day && room == Room::Living && screenOn && !card && !timer.set();
-  if (!settings.forward || silenced || !free || now - lastTouch < 20 * MINUTE) return;
-  if ((!waves[0] || now - waves[0] >= 24 * HOUR) && (!waves[1] || now - waves[1] >= 5 * HOUR)) {
-    waves[0] = waves[1];
-    waves[1] = now | 1;
+  if (silenced || !free || performing() || now - lastTouch < paced(20 * MINUTE)) return;
+  if (now - tricked >= paced(HOUR)) {
+    tricked = now;
     board::log("a trick unasked");
     return perform(anyTrick());
   }
-  if (settings.forward < 2 || (invited && now - invited < HOUR)) return;
-  invited = now | 1;
+  if (settings.activity <= 5 || now - invited < paced(3 * HOUR)) return;
+  invited = now;
   board::log("an invitation to play");
   mood.invite(now);
 }
@@ -716,8 +729,8 @@ void beForward(uint32_t now) {
 void logStatus() {
   char clock[8] = "not set";
   if (world.clock >= 0) snprintf(clock, sizeof(clock), "%02d:%02d", world.clock / 60 % 24, world.clock % 60);
-  board::log("status: up %u min, %s, room %d, clock %s, darkness %d%%, screen %d, touch chip %s, LED %s, bluetooth %s, free RAM %u KB, least stack left %u bytes", (unsigned)(world.now / MINUTE),
-             moodName(mood.mood()), (int)room, clock, world.darkness, level, board::touchFound() ? "fine" : "SILENT", board::ledLit() ? "lit" : "dark", board::linkReport().c_str(), (unsigned)(board::freeMemory() >> 10), (unsigned)board::leastStack());
+  board::log("status: up %u min, %s, room %d, clock %s, light %d of %d to %d, darkness %d%%, screen %d, touch chip %s, LED %s, bluetooth %s, free RAM %u KB, least stack left %u bytes", (unsigned)(world.now / MINUTE),
+             moodName(mood.mood()), (int)room, clock, lightReading, roomLight.brightest(), roomLight.darkest(), world.darkness, level, board::touchFound() ? "fine" : "SILENT", board::ledLit() ? "lit" : "dark", board::linkReport().c_str(), (unsigned)(board::freeMemory() >> 10), (unsigned)board::leastStack());
 }
 
 void backToPet() {   // after something covered the whole screen
@@ -796,6 +809,7 @@ namespace {
 
 void run() {
   loadSettings(settings);
+  roomLight.recall(board::loadNumber("brightest", -1), board::loadNumber("darkest", -1));
   reminders.load(board::loadText("reminders"));
   tasks.load(board::loadText("tasks"));
   treats = board::loadNumber("treats", 0);
@@ -877,7 +891,7 @@ void run() {
       followParty(now);
       followGrowth(now);
       showOff(now);
-      beForward(now);
+      beActive(now);
     }
     if (timer.unanswered(now) >= 30 * MINUTE) timer.stop();   // nobody was there
     if (mood.mood() != logged) {
@@ -898,6 +912,10 @@ void run() {
     if (reached(now, nextRecord)) {   // shows how long a battery lasted
       nextRecord = now + 5 * MINUTE;
       board::saveNumber("minutes", (now - start) / MINUTE);
+      if (abs(roomLight.brightest() - board::loadNumber("brightest", -1)) + abs(roomLight.darkest() - board::loadNumber("darkest", -1)) > 40) {
+        board::saveNumber("brightest", roomLight.brightest());
+        board::saveNumber("darkest", roomLight.darkest());
+      }
       newDay();
       logStatus();
     }

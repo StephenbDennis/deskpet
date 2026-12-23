@@ -50,6 +50,7 @@ form, .settings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14p
 .list .check { flex: 1; font-size: 1rem; overflow-wrap: anywhere; }
 .list .done { color: var(--soft); text-decoration: line-through; }
 .settings { grid-template-columns: repeat(2, 1fr); margin-top: 0; }
+#activityHelp { margin: -14px 0 4px; }
 .settings.later { margin-top: 18px; }
 .settings.later label:first-child { grid-column: auto; }
 .settings label:first-child, .wide, form .check, form button { grid-column: 1 / -1; }
@@ -77,6 +78,7 @@ input[type=range] { padding: 0; border: 0; background: none; accent-color: var(-
 #pets { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 #pets summary { cursor: pointer; }
 #petList { margin-top: 8px; }
+#fresh p { margin-bottom: 12px; }
 .alert { border-color: var(--alert); color: var(--alert); }
 
 /* The games */
@@ -116,4 +118,5 @@ input[type=range] { padding: 0; border: 0; background: none; accent-color: var(-
 #things img { position: absolute; left: 0; top: 0; image-rendering: pixelated; transform-origin: 0 0; pointer-events: none; }
 #visitor.left img { transform: scaleX(-1); }
 #visitor.bounce { animation: bounce 0.5s ease-out; }
+#nest.tugging, #nest.tugging * { cursor: grabbing; }
 @keyframes bounce { 0%, 100% { translate: 0 0; } 45% { translate: 0 -26px; } }

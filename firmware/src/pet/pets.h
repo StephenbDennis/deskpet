@@ -26,6 +26,8 @@ bool adopt(Animal a, const std::string& name);   // it comes out at once; false 
 void callPet(int i);
 void sendOff(int i);                 // for good. Without any pet, the next one is introduced
 
+void startFresh();                   // forgets everything and everybody, and switches off and on. The next thing is a parcel
+
 enum class Intro : uint8_t { None, Parcel, Hello };
 extern Intro introWanted;            // as soon as the screen is free: the whole of it, or only the greeting
 

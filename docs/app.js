@@ -165,6 +165,7 @@ function onLine(line) {
   }
   if (message.error && !greeting) problem(message.error), weatherRefused();   // before that, it is about something an earlier page left behind
   if (message.doodle) showReceived(message.doodle);
+  if (message.fresh) return startedFresh();
   if (!message.pet) return;
   pet = message.pet;
   called = pet.name || "Deskpet";
@@ -397,7 +398,7 @@ function show() {
   showDoodles();
   showWeather();
   showHop();
-  const { brightness, led, saver, quietFrom, quietTo, alarm = -1, forward, volume, signs, birthday, south } = pet.set;
+  const { brightness, led, saver, quietFrom, quietTo, alarm = -1, activity, forward, volume, signs, birthday, south } = pet.set;
   const values = { brightness, quietFrom: clock(quietFrom), quietTo: clock(quietTo) };
   for (const [id, value] of Object.entries(values)) if (document.activeElement !== $(id)) $(id).value = value;
   $("alarmOn").checked = alarm >= 0;
@@ -406,7 +407,10 @@ function show() {
   $("volumeLabel").hidden = $("soundHelp").hidden = volume === undefined;   // it was silent before version 0.6
   if (volume !== undefined && document.activeElement !== $("volume")) $("volume").value = volume;
   showVolume();
-  $("forwardLabel").hidden = forward === undefined;
+  $("activityLabel").hidden = $("activityHelp").hidden = activity === undefined;
+  if (activity !== undefined && document.activeElement !== $("activity")) $("activity").value = activity;
+  showActivity();
+  $("forwardLabel").hidden = forward === undefined;   // which was all there was before version 0.26
   if (forward !== undefined && document.activeElement !== $("forward")) $("forward").value = forward;
   $("led").checked = led;
   $("signs").checked = Boolean(signs);
@@ -488,6 +492,15 @@ $("alarm").onchange = () => $("alarm").value && change({ set: { alarm: minutesOf
 $("wearing").onchange = () => change({ wear: Number($("wearing").value) });
 $("wardrobe").onsubmit = (event) => event.preventDefault();
 $("forward").onchange = () => change({ set: { forward: Number($("forward").value) } });
+const span = (seconds) => (seconds < 90 ? `${Math.round(seconds)} seconds` : seconds < 5400 ? `${Math.round(seconds / 60)} minutes` : `${Math.round(seconds / 3600)} hours`);
+function showActivity() {
+  $("activityShown").textContent = `${$("activity").value} of 10`;
+  if (pet?.pace === undefined || Number($("activity").value) !== pet.set.activity) return;   // the pet hasn't heard yet
+  $("activityHelp").textContent = say(pet.pace ? `Left to itself, % does a trick about every ${span(36 * pet.pace)}${pet.set.activity > 5 ? " and sometimes asks you to play" : ""}. In its small window it starts something about every ${span(0.21 * pet.pace)}. Always silently, and never in quiet hours or focus sessions.`
+    : "% stays put and starts nothing by itself. It still answers when you touch it, and still shows reminders.");
+}
+$("activity").oninput = showActivity;
+$("activity").onchange = () => change({ set: { activity: Number($("activity").value) } });
 const showVolume = () => ($("volumeShown").textContent = Number($("volume").value) ? `${$("volume").value}%` : "Off");
 $("volume").oninput = showVolume;
 $("volume").onchange = () => change({ set: { volume: Number($("volume").value) } });
@@ -523,6 +536,7 @@ $("disconnect").onclick = () => {
   greeting?.fail(new DOMException("stopped", "AbortError"));
   link?.close();
   link = pet = known = parcel = arriving = asked = null;
+  askFresh(0);
   problem("");
   show();
 };

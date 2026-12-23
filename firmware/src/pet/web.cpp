@@ -49,7 +49,7 @@ void handlePage(JsonDocument& doc, bool fromComputer) {
     settings.quietFrom = within(wanted["quietFrom"] | settings.quietFrom, 0, 1439);
     settings.quietTo = within(wanted["quietTo"] | settings.quietTo, 0, 1439);
     settings.alarm = within(wanted["alarm"] | settings.alarm, -1, 1439);
-    settings.forward = within(wanted["forward"] | settings.forward, 0, 2);
+    settings.activity = within(wanted["activity"] | settings.activity, 0, 10);
     settings.signs = wanted["signs"] | settings.signs;
     if (wanted["south"].is<bool>()) settings.half = wanted["south"].as<bool>();
     int birthday = wanted["birthday"] | settings.birthday;
@@ -82,6 +82,7 @@ void handlePage(JsonDocument& doc, bool fromComputer) {
   }
   if (doc["call"].is<int>()) callPet(doc["call"]);
   if (doc["sendOff"].is<int>()) sendOff(doc["sendOff"]);
+  if (doc["fresh"] == "everything") startFresh();   // after which this one is a stranger too
   if (doc["hello"] | 0) tellDoodle();
   if (doc["doodle"].is<std::string>()) {
     if (const char* wrong = receiveDoodle(doc["doodle"])) return refuse(wrong);
@@ -167,6 +168,7 @@ void tellState() {
   pet["mood"] = moodName(mood.mood());
   pet["computer"] = board::link().computer;
   pet["due"] = card;
+  pet["pace"] = pace();
   JsonObject set = pet["set"].to<JsonObject>();
   set["brightness"] = settings.brightness;
   set["volume"] = settings.volume;
@@ -175,7 +177,7 @@ void tellState() {
   set["quietFrom"] = settings.quietFrom;
   set["quietTo"] = settings.quietTo;
   set["alarm"] = settings.alarm;
-  set["forward"] = settings.forward;
+  set["activity"] = settings.activity;
   set["signs"] = settings.signs;
   if (settings.half < 0) set["south"] = nullptr;   // the page can tell
   else set["south"] = settings.half == 1;

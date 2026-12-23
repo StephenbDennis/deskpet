@@ -66,6 +66,8 @@ extern bool silenced;        // BOOT was pressed: no LED or sound for an hour
 extern uint32_t lastFinger;  // the last touch on a lit screen, or 0
 
 uint32_t randomBelow(uint32_t n);
+int pace();                  // for everything the pet starts by itself: 100 is the usual time between, 0 is never
+uint32_t paced(uint32_t ms); // that long at the usual pace
 inline bool reached(uint32_t now, uint32_t time) { return (int32_t)(now - time) >= 0; }
 inline bool isAsleep() { return mood.mood() == Mood::Asleep; }
 bool focusing();             // a focus session is running

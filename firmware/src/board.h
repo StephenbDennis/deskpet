@@ -77,6 +77,7 @@ int loadNumber(const char* key, int fallback);
 void saveNumber(const char* key, int value);
 std::string loadText(const char* key);
 void saveText(const char* key, const std::string& text);   // up to 3900 bytes
+void startFresh();   // wipes all of them, and every pairing, and starts again. It doesn't return
 
 // Wi-Fi, which is on only while something is being looked up. The answer comes later.
 enum class Lookup : uint8_t { None, Busy, Fine, NoNetwork, WrongPassword, NoAnswer, NoMemory };

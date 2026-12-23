@@ -9,6 +9,7 @@
 #include <driver/i2s.h>
 #include <driver/rtc_io.h>
 #include <esp_timer.h>
+#include <nvs_flash.h>
 #include <stdarg.h>
 
 #include "../board.h"
@@ -267,7 +268,7 @@ uint32_t micros() { return ::micros(); }
 void wait(uint32_t ms) { delay(ms); }
 
 void log(const char* format, ...) {
-  char line[240];
+  char line[300];
   va_list args;
   va_start(args, format);
   vsnprintf(line, sizeof(line), format, args);
@@ -332,6 +333,16 @@ void saveNumber(const char* key, int value) { saved.putInt(key, value); }
 
 std::string loadText(const char* key) { return saved.getString(key, "").c_str(); }
 void saveText(const char* key, const std::string& text) { saved.putString(key, text.c_str()); }
+
+void startFresh() {
+  delay(500);          // for the last message to go out
+  // The whole partition, which also holds the pairings. Removing the entries one by one would
+  // leave the Wi-Fi password readable in the chip.
+  const esp_err_t failed = nvs_flash_erase();
+  log(failed ? "couldn't clear the storage: %d" : "cleared, restarting", (int)failed);
+  delay(50);
+  ESP.restart();
+}
 
 bool cardReady() { return cardOk; }
 bool retryCard() { return cardOk = mountCard(); }

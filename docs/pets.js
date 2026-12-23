@@ -92,5 +92,27 @@ function showPets() {
   $("petList").replaceChildren(...all.map(showPet));
   const full = all.length >= pet.most;
   $("newPet").disabled = full || Boolean(arriving);
+  $("fresh").hidden = pet.set.activity === undefined;   // it couldn’t forget before version 0.26
   $("petsNote").textContent = full ? "Three is a full house. Remove one to make room for another." : "One pet is out at a time. The others rest, and keep everything they have.";
+}
+
+// ---------------------------------------------------------------- everything from the beginning
+
+function askFresh(step) {   // twice, with the buttons the other way round
+  const box = $("fresh"), keep = press("Keep everything", () => askFresh(0)), text = document.createElement("p");
+  if (!step) return box.replaceChildren(press("Start fresh", () => askFresh(1)));
+  text.textContent = say(step === 1 ? "This clears every pet, task, reminder and drawing, all settings, the Wi-Fi password and the paired computers. Then a new parcel arrives, as on the first day." : "There is no way back. Really clear everything on %?");
+  const go = press(step === 1 ? "Clear everything" : "Yes, clear it all", () => (step === 1 ? askFresh(2) : (askFresh(0), change({ fresh: "everything" }))), "alert");
+  box.replaceChildren(text, ...(step === 1 ? [keep, " ", go] : [go, " ", keep]));
+  keep.focus();
+}
+askFresh(0);
+
+function startedFresh() {   // to the pet, this computer is a stranger now
+  nest?.window.close();
+  $("disconnect").onclick();
+  called = "Deskpet";
+  animal = "owl";
+  show();
+  problem("All clear. Deskpet is starting again, with a parcel. Before you connect this computer again, remove Deskpet in Windows’ Bluetooth settings and pair it once more.");
 }

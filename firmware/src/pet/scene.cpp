@@ -155,12 +155,13 @@ void drawOutfit(int x, int y, int head) {   // for a pet facing the front, or th
 struct Idle {   // the small things the pet does unprompted
   bool rushing = false;   // on the way into a room
   int x = 4, goal = 4, look = 0;
-  uint32_t nextStep = 0, nextWalk = 15000, nextBlink = 2000, nextLook = 6000, lookEnds = 0, nextYawn = 5000;
+  uint32_t nextStep = 0, walked = 0, rests = 15000, nextBlink = 2000, nextLook = 6000, lookEnds = 0, nextYawn = 5000;
 
   void potter(uint32_t now) {   // somewhere new every so often
-    if (x == goal && reached(now, nextWalk)) {
+    if (x == goal && now - walked >= paced(rests)) {
       goal = randomBelow(13);
-      nextWalk = now + 20000 + randomBelow(30000);
+      walked = now;
+      rests = 20000 + randomBelow(30000);
     }
     walk(now);
   }

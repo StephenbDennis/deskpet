@@ -17,6 +17,8 @@ const SKETCHES = [
 let lastSketch = -1;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// How long something takes to come round, at the pace the pet has been given. It had only one before version 0.26.
+const paced = (seconds) => (pet?.pace === 0 ? Infinity : (seconds * (pet?.pace ?? 100)) / 100);
 const canHop = "documentPictureInPicture" in window;
 
 function showHop() {
@@ -24,6 +26,7 @@ function showHop() {
   $("startHop").hidden = Boolean(nest);
   $("endHop").hidden = !nest;
   if (!nest) return;
+  if (nest.pace !== pet.pace) newPace();
   if (pet.hop) nest.expected = true;
   else if (nest.expected && nestTime() > 2) return nest.window.close();     // somebody called it home; sooner, it is late news of the window before
   const here = pet.hop === 1, due = pet.reminders.find((r) => r.id === pet.due);
@@ -36,8 +39,16 @@ function showHop() {
     : pet.mood === "focused" ? say("% is concentrating at its Desk.") : say("% is busy at home, and will be back soon.");
 }
 
+function newPace() {   // somebody chose another one, and shouldn't have to wait to see it
+  const now = nestTime();
+  nest.pace = pet.pace;
+  nest.lively = Math.min(nest.lively, now + paced(12));
+  nest.next = Math.min(nest.next, now + paced(40));
+  nest.rested = Math.min(nest.rested, now + paced(10));
+}
+
 function ownFace() {
-  pose($("visitor").firstElementChild, nest.pull ? "mischievous" : MOODS[pet?.mood] ? pet.mood : "content");
+  pose($("visitor").firstElementChild, nest.pull ? (nest.pull.x === undefined ? "mischievous" : "arms") : MOODS[pet?.mood] ? pet.mood : "content");
 }
 
 function letGoOfIt() {   // it isn't here any more
@@ -67,7 +78,7 @@ async function startHop() {
   opened.document.head.append(style);
   opened.document.title = called;
   opened.document.body.append($("nest"));   // after this, $() no longer finds what is inside, so it looks there too
-  nest = { window: opened, x: 0, y: 0, act: null, done: ["wave"], lively: 12, held: false, grip: null, dropped: -1, expected: false, sketches: [], next: opened.performance.now() / 1000 + 40, cursor: null, pull: null, rested: 0 };
+  nest = { window: opened, x: 0, y: 0, act: null, done: ["wave"], lively: 12, held: false, grip: null, dropped: -1, expected: false, sketches: [], next: opened.performance.now() / 1000 + paced(40), cursor: null, pull: null, let: -1, rested: 0, pace: pet?.pace };
   nest.ready = [...FRAMES.map((name) => `${animal}/${name}`), ...THINGS.map((name) => `things/${name}`)].map((name) => Object.assign(new Image(), { src: picture(name) }));   // so that none is missing at first
   $("visitor").hidden = true;
   put(0, 0);
@@ -102,16 +113,16 @@ function endHop() {
 function live() {
   if (!nest) return;
   const now = nestTime();
-  if (pet?.hop === 1 && !$("visitor").hidden && !nest.pull && !nest.act && !nest.held && !comesOver(now)) {
+  if (pet?.hop === 1 && pet.pace !== 0 && !$("visitor").hidden && !nest.pull && !nest.act && !nest.held && !comesOver(now) && !mayGrab(now)) {
     if (now >= nest.next) sketch();
     else if (now >= nest.lively && !nest.pen) {
       actUp();
-      nest.lively = now + 14 + Math.random() * 14;
+      nest.lively = now + paced(14 + Math.random() * 14);
     }
     else if (!nest.pen && Math.random() < 0.6) stroll(Math.random());
     else if (!nest.pen && Math.random() < 0.4) bounce();
   }
-  nest.life = nest.window.setTimeout(live, 3000 + Math.random() * 5000);
+  nest.life = nest.window.setTimeout(live, within(paced(3 + Math.random() * 5), 0.8, 10) * 1000);
 }
 
 function stroll(part) {   // to somewhere between the left (0) and the right (1)
@@ -136,7 +147,7 @@ function bounce() {
 }
 
 function sketch() {   // walks over, and draws one cell after another
-  nest.next = nestTime() + SOMETIMES;
+  nest.next = nestTime() + paced(SOMETIMES);
   const taken = nest.sketches.map((s) => s.shelf), free = [0, 1, 2].filter((s) => !taken.includes(s));
   const shelf = free.length ? free[Math.floor(Math.random() * free.length)] : nest.sketches.shift().shelf;   // the oldest makes room
   let kind;
@@ -191,16 +202,24 @@ $("visitor").onclick = () => {
 // where the cursor is, though, and this window can. So the pet only moves it while this
 // says how far it is to a spot in here, and lets go as soon as the cursor leaves.
 
-const PULL = 2.5, EDGE = 50;   // the longest it pulls, in seconds, and how far it stays from the edges
+const EDGE = 50;           // how far it stays from the edges, in pixels
+const SHORTEST = 7, LONGEST = 9.7;   // seconds with the cursor. The pet itself lets go after 10
+const STEP = 28;           // the most it is told at once. It goes half of that, so this is a pace that can be seen
+const LOST = 0.5;          // seconds without the cursor following
+const NOBODY = 180;        // seconds after you last moved it. Later it is left alone, or this computer would never lock itself
 
 const nestTime = () => nest.window.performance.now() / 1000;
-const comesOver = (now) => nest.cursor && now - nest.cursor.moved < 2;   // one that lies still is left alone
+const comesOver = (now) => nest.cursor && now - nest.cursor.moved < 2;
+const mayGrab = (now) => pet?.pace !== 0 && !calm() && nest.cursor && !nest.cursor.held && now - nest.cursor.since > 1 && now - nest.cursor.yours < NOBODY && now > nest.rested;
 
 function seeCursor(event) {
   if (!nest || event.pointerType !== "mouse") return;   // a finger isn't the cursor
-  const now = nestTime();
-  nest.cursor = { x: event.clientX, y: event.clientY, since: nest.cursor?.since ?? now, moved: event.type === "pointermove" ? now : nest.cursor?.moved ?? 0, held: event.buttons !== 0 };
-  if (nest.cursor.held) endPull();
+  const now = nestTime(), was = nest.cursor, { clientX: x, clientY: y } = event;
+  const moved = event.type === "pointermove" && (x !== was?.x || y !== was?.y);   // also sent when something moves below it
+  nest.cursor = { x, y, since: was?.since ?? now, moved: moved ? now : was?.moved ?? 0, yours: nest.pull || now - nest.let < 0.5 ? was?.yours ?? now : now, held: event.buttons !== 0 };
+  if (!nest.cursor.held) return;
+  endPull();
+  nest.rested = Math.max(nest.rested, now + 2);   // you are busy with it
 }
 
 function loseCursor() {
@@ -212,43 +231,67 @@ function playWithCursor() {
   const now = nestTime(), c = nest.cursor;
   if (!c || pet?.hop !== 1 || $("visitor").hidden || !link) return endPull();
   if (nest.pull) return pullOn(now, c);
-  if (nest.pen || nest.held || nest.grip || !comesOver(now)) return;
+  if (nest.pen || nest.held || nest.grip || !(comesOver(now) || mayGrab(now))) return;
   if (nest.act && !QUIET.includes(nest.act.name)) return;   // it finishes its trick first
   finish();
   const beside = Math.min(Math.max(c.x - 60, 0), nest.window.innerWidth - 120);
   walkTo(Math.round(beside), 90, 16);
-  const there = Math.abs($("visitor").getBoundingClientRect().left - beside) < 24;
-  if (there && !c.held && !calm() && now - c.since > 3 && now - c.moved < 1 && now > nest.rested) startPull(now, c);
+  if (Math.abs($("visitor").getBoundingClientRect().left - beside) < 24 && mayGrab(now)) startPull(now, c);
 }
 
 function startPull(now, c) {
-  const { innerWidth: wide, innerHeight: high } = nest.window, inside = (v, size) => Math.min(Math.max(v, EDGE), size - EDGE);
-  const x = inside(c.x + (c.x < wide / 2 ? 100 : -100), wide), y = inside(c.y + Math.random() * 80 - 40, high);
-  nest.pull = { x, y, since: now, least: Math.hypot(x - c.x, y - c.y), sending: false };
-  pose($("visitor").firstElementChild, "mischievous");
+  nest.pull = { since: now, lasts: SHORTEST + Math.random() * (LONGEST - SHORTEST), way: c.x < nest.window.innerWidth / 2 ? 1 : -1, tugs: 0, sending: false };
+  $("nest").classList.add("tugging");
+  ownFace();
   pullOn(now, c);
 }
 
 function pullOn(now, c) {
-  const p = nest.pull, x = p.x - c.x, y = p.y - c.y, far = Math.hypot(x, y);
+  const p = nest.pull;
+  if (now - p.since > p.lasts) return endPull(), bounce();
+  if (p.x === undefined) {      // a small tug first: if the cursor is really here, it moves
+    if (c.moved > p.since) return nextSpot(now, c);
+    if (now - p.since > 1) return endPull(60);   // it can't get hold of it, so this is another computer
+    const tug = now - p.since >= p.tugs / 2;
+    p.tugs += tug;
+    return tell(p, tug ? 12 * p.way : 0, 0);
+  }
+  const x = p.x - c.x, y = p.y - c.y, far = Math.hypot(x, y);
   if (far > p.least + 30) {   // you pulled harder
-    endPull();
+    endPull(Math.max(paced(10 + Math.random() * 10), 5));
     bounce();
     return send({ pat: true }).catch(() => {});
   }
-  if (c.moved < p.since && now - p.since > 1) return endPull(60);   // it can't get hold of it, so this is another computer
-  if (far < 8 || now - p.since > PULL) return endPull();
+  if (now - Math.max(c.moved, p.from) > LOST) return endPull();   // something else is over the window, perhaps
+  if (far < 14) return nextSpot(now, c);
   p.least = Math.min(p.least, far);
   walkTo(Math.round(Math.min(Math.max(c.x - 60, 0), nest.window.innerWidth - 120)), 140, 4);
+  const part = Math.min(STEP / far, 1);
+  tell(p, x * part, y * part);
+}
+
+function nextSpot(now, c) {   // off to one side with it, and then to the other, held up above its head
+  const p = nest.pull, { innerWidth: wide, innerHeight: high } = nest.window;
+  p.x = within(c.x + 170 * p.way, EDGE, wide - EDGE);
+  p.y = within(petTop() + 10 - Math.random() * 50, EDGE, high - EDGE);
+  p.way = -p.way;
+  p.from = now;
+  p.least = Math.hypot(p.x - c.x, p.y - c.y) + 25;   // it takes a moment to turn round
+  ownFace();
+}
+
+function tell(p, x, y) {
   if (p.sending) return;      // the last one is still on its way
   p.sending = true;
   send({ pull: [Math.round(x), Math.round(y)] }).catch(() => {}).finally(() => (p.sending = false));
 }
 
-function endPull(rest = 10 + Math.random() * 10) {
+function endPull(rest = paced(10 + Math.random() * 10)) {
   if (!nest?.pull) return;
   nest.pull = null;
-  nest.rested = nestTime() + rest;
+  nest.let = nestTime();
+  nest.rested = nest.let + Math.max(rest, 2);
+  $("nest").classList.remove("tugging");
   send({ pull: false }).catch(() => {});
   if (pet) showHop();
 }

@@ -4,6 +4,8 @@
 #include <stdio.h>
 
 #include "../board.h"
+#include "control.h"
+#include "hop.h"
 #include "intro.h"
 #include "pages.h"
 #include "scene.h"
@@ -34,7 +36,7 @@ void drawRow(int i, const Resident& r, bool addHere) {
   g().setTextColor(INK);
   if (g().textWidth(name.c_str()) > 132) g().setFont(&fonts::DejaVu12);
   g().drawString(name.c_str(), LEFT_BUTTON, y + 9);
-  char days[24];
+  char days[32];
   if (r.days <= 1) snprintf(days, sizeof(days), "New here");
   else snprintf(days, sizeof(days), "%d days together", r.days);
   words(days, LEFT_BUTTON, y + 29, SOFT);
@@ -52,7 +54,8 @@ void drawPets() {
     adds &= r.here;   // one place for a new one is enough
   }
   if (petsHere() == MOST_PETS) words("Three is a full house", 88, 16, SOFT);
-  button(8, DONE, 224, 26, "Done");
+  button(8, DONE, 108, 26, "Start fresh");
+  button(124, DONE, 108, 26, "Done");
   g().endWrite();
 }
 
@@ -74,6 +77,37 @@ bool sure(const Resident& r) {
   return false;
 }
 
+// Asks twice, with the buttons the other way round, so that two quick taps can't do it.
+bool sureToStartFresh() {
+  for (bool again : {false, true}) {
+    g().fillScreen(PAPER);
+    g().setFont(&fonts::DejaVu18);
+    g().setTextDatum(textdatum_t::middle_center);
+    g().setTextColor(INK);
+    g().drawString(again ? "Really everything?" : "Start fresh?", 120, 60);
+    if (again) {
+      line("There is no way back.", 104);
+    } else {
+      line("All pets, tasks, reminders", 100);
+      line("and drawings go for good.", 118);
+      line("So do the settings, the Wi-Fi", 146);
+      line("password and the pairings.", 164);
+      line("Then a new parcel arrives.", 192);
+    }
+    if (again) twoButtons("Clear it all", "Keep it");
+    else twoButtons("Keep it", "Start fresh");
+    bool yes = false;
+    PageWait wait;
+    for (board::Point at; wait.touch(at);) {
+      if (at.y < BUTTONS - 6) continue;
+      yes = (at.x >= 120) != again;
+      break;
+    }
+    if (!yes) return false;
+  }
+  return true;
+}
+
 std::string everyone() {   // to notice when the web page changes something
   std::string all;
   for (int i = 0; i < MOST_PETS; i++) {
@@ -86,6 +120,17 @@ std::string everyone() {   // to notice when the web page changes something
 
 }  // namespace
 
+void startFresh() {
+  board::log("starts fresh");
+  releaseCursor();
+  if (control.active()) control.stop();
+  board::led(0, 0, 0);
+  g().fillScreen(PAPER);
+  line("Just a moment...", 160);
+  board::send("{\"fresh\":true}");   // so that the page doesn't wait for its return
+  board::startFresh();
+}
+
 bool showPets() {
   drawPets();
   std::string shown = everyone();
@@ -97,7 +142,13 @@ bool showPets() {
       if (everyone() != shown) drawPets(), shown = everyone();
       continue;
     }
-    if (at.y >= DONE - 4) break;
+    if (at.y >= DONE - 4) {
+      if (at.x >= 120) break;
+      if (sureToStartFresh()) startFresh();
+      drawPets();
+      wait = PageWait();
+      continue;
+    }
     const int i = (at.y - TOP) / ROW;
     if (at.y < TOP || i >= MOST_PETS) continue;
     const Resident r = residentAt(i);

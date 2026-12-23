@@ -10,10 +10,10 @@ namespace {
 
 constexpr uint32_t PAPER = 0xFDF3E3, INK = 0x3A261C, SOFT = 0x8A6A52, BUTTON = 0xF0A63C;
 constexpr uint32_t CLOSES_AFTER = 20000;
-constexpr int TOP = 46, ROW = 37;
+constexpr int TOP = 45, ROW = 32, TALL = 28;
 
-enum Row { BRIGHTNESS, VOLUME, HOUR, MINUTE, LED_LIGHT, SAVER, ROWS };
-const char* const NAMES[] = {"Brightness", "Sound", "Hour", "Minute", "LED light", "Battery saver"};
+enum Row { BRIGHTNESS, VOLUME, ACTIVITY, HOUR, MINUTE, LED_LIGHT, SAVER, ROWS };
+const char* const NAMES[] = {"Brightness", "Sound", "Activity", "Hour", "Minute", "LED light", "Battery saver"};
 
 lgfx::LGFXBase& g() { return board::screen(); }
 
@@ -31,16 +31,17 @@ void drawValue(int row, const Settings& s) {
   switch (row) {
     case BRIGHTNESS: snprintf(text, sizeof(text), "%d%%", s.brightness); break;
     case VOLUME: snprintf(text, sizeof(text), s.volume ? "%d%%" : "Off", s.volume); break;
+    case ACTIVITY: snprintf(text, sizeof(text), "%d/10", s.activity); break;
     case HOUR: if (clock >= 0) snprintf(text, sizeof(text), "%02d", clock / 60 % 24); break;
     case MINUTE: if (clock >= 0) snprintf(text, sizeof(text), "%02d", clock % 60); break;
-    case LED_LIGHT: return button(116, y, 112, 32, s.led ? "On" : "Off");
-    case SAVER: return button(116, y, 112, 32, s.saver ? "On" : "Off");
+    case LED_LIGHT: return button(116, y, 112, TALL, s.led ? "On" : "Off");
+    case SAVER: return button(116, y, 112, TALL, s.saver ? "On" : "Off");
   }
-  g().fillRect(150, y, 44, 32, PAPER);
+  g().fillRect(150, y, 44, TALL, PAPER);
   g().setFont(&fonts::DejaVu12);
   g().setTextDatum(textdatum_t::middle_center);
   g().setTextColor(INK);
-  g().drawString(text, 172, y + 16);
+  g().drawString(text, 172, y + TALL / 2);
 }
 
 void change(int row, int by, Settings& s) {
@@ -53,6 +54,10 @@ void change(int row, int by, Settings& s) {
     if (s.volume < 0) s.volume = 0;
     if (s.volume > 100) s.volume = 100;
     pet::tryOut(pet::Sound::Chirp);   // which also shows whether the speaker works
+  } else if (row == ACTIVITY) {
+    s.activity += by;
+    if (s.activity < 0) s.activity = 0;
+    if (s.activity > 10) s.activity = 10;
   } else if (row == LED_LIGHT) {
     s.led = !s.led;
   } else if (row == SAVER) {
@@ -81,7 +86,7 @@ void loadSettings(Settings& s) {
   s.quietFrom = board::loadNumber("quietFrom", s.quietFrom);
   s.quietTo = board::loadNumber("quietTo", s.quietTo);
   s.alarm = board::loadNumber("alarm", s.alarm);
-  s.forward = board::loadNumber("forward", s.forward);
+  s.activity = board::loadNumber("activity", s.activity);
   s.signs = board::loadNumber("signs", s.signs);
   s.half = board::loadNumber("half", s.half);
   s.birthday = board::loadNumber("birthday", 0);
@@ -96,7 +101,7 @@ void saveSettings(const Settings& s, const Settings& before) {
   if (s.quietFrom != before.quietFrom) board::saveNumber("quietFrom", s.quietFrom);
   if (s.quietTo != before.quietTo) board::saveNumber("quietTo", s.quietTo);
   if (s.alarm != before.alarm) board::saveNumber("alarm", s.alarm);
-  if (s.forward != before.forward) board::saveNumber("forward", s.forward);
+  if (s.activity != before.activity) board::saveNumber("activity", s.activity);
   if (s.signs != before.signs) board::saveNumber("signs", s.signs);
   if (s.half != before.half) board::saveNumber("half", s.half);
   if (s.birthday != before.birthday) board::saveNumber("birthday", s.birthday);
@@ -125,10 +130,10 @@ void drawSettings(const Settings& s) {
     g().setFont(&fonts::DejaVu12);
     g().setTextDatum(textdatum_t::middle_left);
     g().setTextColor(INK);
-    g().drawString(NAMES[row], 14, y + 16);
+    g().drawString(NAMES[row], 14, y + TALL / 2);
     if (row <= MINUTE) {
-      button(116, y, 34, 32, "-");
-      button(194, y, 34, 32, "+");
+      button(116, y, 34, TALL, "-");
+      button(194, y, 34, TALL, "+");
     }
     drawValue(row, s);
   }
@@ -137,7 +142,7 @@ void drawSettings(const Settings& s) {
   g().setFont(&fonts::DejaVu9);
   char quiet[40];
   snprintf(quiet, sizeof(quiet), "Quiet from %02d:%02d to %02d:%02d", s.quietFrom / 60 % 24, s.quietFrom % 60, s.quietTo / 60 % 24, s.quietTo % 60);
-  g().drawString(s.quietFrom == s.quietTo ? "No quiet hours" : quiet, 14, TOP + ROWS * ROW - 2);
+  g().drawString(s.quietFrom == s.quietTo ? "No quiet hours" : quiet, 14, TOP + ROWS * ROW);
   button(12, 282, 216, 32, "Done");
 }
 
