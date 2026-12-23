@@ -294,6 +294,7 @@ void dropComputer() {
   linkNow.computer = false;
 }
 Link link() { return linkNow; }
+void aimAtSender(bool) {}   // there is only ever one here; tests of Peers cover the rest
 std::string linkReport() { return linkNow.computer ? "paired+keys" : "nobody"; }
 
 bool receive(std::string& message, bool& fromComputer) {   // with an @ in front, it is from somewhere else

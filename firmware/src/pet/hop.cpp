@@ -112,6 +112,7 @@ void pullCursor(float x, float y) {
     if (control.active() || tired) return;
     holding = true;
     began = moved = now;
+    board::aimAtSender(true);
     control.begin();
     mood.calm(now);
     mood.setMischief(true);
@@ -128,6 +129,7 @@ void releaseCursor() {
   tired = true;
   ended = board::now();
   control.stop();
+  board::aimAtSender(false);
   mood.setMischief(false);
   board::log("lets go of the cursor");
 }

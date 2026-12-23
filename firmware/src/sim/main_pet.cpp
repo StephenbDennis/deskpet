@@ -1347,6 +1347,15 @@ void whoIsConnected() {
   expect(peers.computer()->handle == 3 && !peers.meet(4, 400), "one that listens comes first, and three is the most");
   peers.forgetGone([](uint16_t h) { return h == 2; });
   expect(peers.computer()->handle == 2 && !peers.find(1) && !peers.find(3) && peers.meet(4, 500), "devices that vanish make room again");
+  Peers two;
+  check(two, 1, 100), keys(two, 1, 100), check(two, 2, 200), keys(two, 2, 200), check(two, 3, 300);
+  bool before = two.computer()->handle == 2 && two.mayPull(1) && two.mayPull(2) && !two.mayPull(3) && !two.mayPull(Peer::NOBODY);
+  two.aim(1);
+  expect(before && two.computer()->handle == 1 && two.mayPull(1) && !two.mayPull(2), "with two computers, the cursor is pulled on the one whose window asked");
+  two.forget(1);
+  expect(!two.computer() && !two.mayPull(2), "if that one goes, the other's cursor isn't touched");
+  two.aim(Peer::NOBODY);
+  expect(two.computer()->handle == 2, "and afterwards all is as before");
   peers.forget(2);
   expect(!peers.computer() && !peers.find(Peer::NOBODY) && !peers.meet(Peer::NOBODY, 1), "and nobody is left when the computer goes");
 }

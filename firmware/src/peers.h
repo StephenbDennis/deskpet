@@ -62,6 +62,11 @@ class Peers {
   // that is known to listen for them comes first, and then the one that connected last.
   const Peer* computer() const {
     const Peer* found = nullptr;
+    if (aimed_ != Peer::NOBODY) {   // if that one goes, the others must not get what was meant for it
+      for (const Peer& p : all_)
+        if (p.handle == aimed_ && isComputer(&p)) found = &p;
+      return found;
+    }
     for (const Peer& p : all_) {
       if (p.handle == Peer::NOBODY || !p.trusted) continue;
       if (!found || p.listens > found->listens || (p.listens == found->listens && p.since > found->since)) found = &p;
@@ -69,9 +74,15 @@ class Peers {
     return found;
   }
 
+  // With more than one computer: only this one, until it is told NOBODY.
+  void aim(uint16_t handle) { aimed_ = handle; }
+  static bool isComputer(const Peer* p) { return p && p->trusted && p->listens; }
+  bool mayPull(uint16_t handle) { return isComputer(find(handle)) && (aimed_ == Peer::NOBODY || aimed_ == handle); }
+
   Peer* begin() { return all_; }
   Peer* end() { return all_ + MOST; }
 
  private:
   Peer all_[MOST];
+  uint16_t aimed_ = Peer::NOBODY;
 };

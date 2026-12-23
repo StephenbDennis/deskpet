@@ -50,9 +50,10 @@ std::mutex shared;
 Peers peers;
 struct Message {
   std::string text;
-  bool fromComputer;
+  uint16_t from;             // nobody, if it came over the cable
 };
 std::vector<Message> inbox;
+uint16_t lastComputer = Peer::NOBODY;   // that sent something
 uint32_t passkey = 0, passkeyAt = 0;
 
 bool cablePage = false;      // a page said hello over USB
@@ -65,7 +66,7 @@ void take(std::string& buffer, const char* data, size_t n, Peer* from) {   // sp
       continue;
     }
     if (from && buffer.find("\"hello\"") != std::string::npos) from->page = true;
-    if (!buffer.empty() && inbox.size() < 16) inbox.push_back({buffer, from && from == peers.computer()});
+    if (!buffer.empty() && inbox.size() < 16) inbox.push_back({buffer, from ? from->handle : Peer::NOBODY});
     buffer.clear();
   }
 }
@@ -265,6 +266,11 @@ void quickLink(bool quick) {
   NimBLEDevice::getServer()->updateConnParams(to, quick ? 6 : 24, quick ? 12 : 40, 0, 400);
 }
 
+void aimAtSender(bool on) {
+  std::lock_guard<std::mutex> lock(shared);
+  peers.aim(on ? lastComputer : Peer::NOBODY);
+}
+
 void dropComputer() {
   uint16_t to = Peer::NOBODY;
   {
@@ -305,7 +311,8 @@ bool receive(std::string& message, bool& fromComputer) {
   }
   if (inbox.empty()) return false;
   message = inbox.front().text;
-  fromComputer = inbox.front().fromComputer;
+  fromComputer = peers.mayPull(inbox.front().from);
+  if (fromComputer) lastComputer = inbox.front().from;
   inbox.erase(inbox.begin());
   return true;
 }

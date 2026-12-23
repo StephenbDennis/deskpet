@@ -60,7 +60,7 @@ Link link();
 std::string linkReport();    // who is connected, for the log
 // Messages are lines of text, over Bluetooth or the USB cable. Lines typed over
 // USB that don't start with { arrive the same way.
-bool receive(std::string& message, bool& fromComputer);   // fromComputer: by the one that has the pet as its mouse
+bool receive(std::string& message, bool& fromComputer);   // fromComputer: sent by one that has the pet as its mouse
 void send(const std::string& message);   // to every page that has said hello
 
 // The computer's mouse and keys, for pet/control.cpp only. Each reports the whole state,
@@ -68,6 +68,7 @@ void send(const std::string& message);   // to every page that has said hello
 bool mouse(int8_t dx, int8_t dy, int8_t wheel, bool left, bool right);
 bool keyboard(uint8_t modifiers, uint8_t code);
 bool mediaKey(uint16_t code);
+void aimAtSender(bool on);   // with two computers, only the one that sent the last such message
 void quickLink(bool quick);  // a faster connection, for a smooth cursor
 void dropComputer();         // disconnects it, which makes it let go of every key
 
