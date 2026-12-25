@@ -13,7 +13,7 @@ namespace {
 int failures = 0;
 
 Step tap(int x, int y) { return {Step::Tap, x, y, 0, ""}; }
-Step stroke(int x, int y, int ms) { return {Step::Stroke, x, y, ms, ""}; }
+Step petting(int x, int y, int ms) { return {Step::Pet, x, y, ms, ""}; }
 Step pause(int ms) { return {Step::Wait, 0, 0, ms, ""}; }
 Step shot(const char* name) { return {Step::Shot, 0, 0, 0, name}; }
 const Step LEFT = tap(60, 286), RIGHT = tap(180, 286), BOOT_PRESS = {Step::Boot, 0, 0, 0, ""};
@@ -57,7 +57,7 @@ int main() {
 
   run("Everything works", {}, {
       shot("01-touch"), tap(30, 72), tap(210, 68), tap(214, 290), tap(26, 294),
-      stroke(120, 170, 1500), shot("02-draw"), LEFT,
+      petting(120, 170, 1500), shot("02-draw"), LEFT,
       shot("03-colours"), LEFT,
       shot("04-led-red"), LEFT, LEFT, shot("05-led-blue"), LEFT,
       shot("06-brightness"), LEFT,
@@ -66,16 +66,16 @@ int main() {
       shot("09-boot"), BOOT_PRESS,
       shot("10-results"), LEFT,
       pause(500), shot("11-pet"),
-      stroke(120, 180, 700), shot("12-pet-happy"),
-      stroke(120, 180, 5000), shot("13-pet-loving"), pause(5000),
+      petting(120, 180, 700), shot("12-pet-happy"),
+      petting(120, 180, 5000), shot("13-pet-loving"), pause(5000),
       tap(100, 190), tap(100, 190), tap(100, 190), tap(100, 190), tap(100, 190), shot("14-pet-grumpy"),
       pause(7000), shot("15-pet-calm"), BOOT_PRESS, pause(100),
   }, "preview/working");
   for (int c = 0; c < CHECKS; c++) expect(results[c].state == State::Ok, results[c].name);
   expect(is(COLOURS, State::Ok, "as expected"), "colours keep the maker's settings");
   expect(resultsFit(), "results fit on the page");
-  expect(sim::logged("pet mood 1"), "a short stroke makes the pet happy");
-  expect(sim::logged("pet mood 2"), "a long stroke makes the pet loving");
+  expect(sim::logged("pet mood 1"), "a little petting makes the pet happy");
+  expect(sim::logged("pet mood 2"), "a lot of petting makes the pet loving");
   expect(sim::logged("pet mood 3"), "five pokes make the pet grumpy");
 
   run("Things go wrong", {true, false}, {

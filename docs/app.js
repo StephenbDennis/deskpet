@@ -47,7 +47,7 @@ const NATURES = {
   easygoing: "% is easygoing",
   cuddly: "All that petting has made % cuddly",
   cheeky: "All that play has made % cheeky",
-  shy: "% is feeling a little shy. Slow strokes help",
+  shy: "% is feeling a little shy. Slow petting helps",
 };
 const GIFTS = {
   twirl: "Twirl", "star ball": "Star ball", scarf: "Scarf", somersault: "Somersault", "paper plane": "Paper plane",

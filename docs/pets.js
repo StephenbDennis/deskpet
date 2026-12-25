@@ -1,6 +1,6 @@
 // Who lives here: a parcel brings each new pet, and up to three stay. One is out at a time.
 
-const TIPS = ["Stroke it any time. It is fine alone, too.", "Swipe sideways on its screen to see its other rooms.", "Swipe down from the top of its screen for settings."];
+const TIPS = ["Pet it any time. It is fine alone, too.", "Swipe sideways on its screen to see its other rooms.", "Swipe down from the top of its screen for settings."];
 const IDEAS = { owl: ["Hoot", "Archie", "Luna", "Olive"], fox: ["Rusty", "Maple", "Ember", "Copper"], dragon: ["Basil", "Spark", "Cinder", "Moss"], fairy: ["Clover", "Willow", "Fern", "Pip"] };
 
 let arriving = null;    // while a new pet moves in: { step, first, animal, sent }

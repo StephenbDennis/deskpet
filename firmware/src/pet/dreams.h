@@ -1,4 +1,4 @@
-// What the pet dreams of at night, and what it makes while it daydreams. A stroke or a tap
+// What the pet dreams of at night, and what it makes while it daydreams. Petting or a tap
 // shows it to whoever is curious. Neither ever asks for that.
 #pragma once
 #include "state.h"

@@ -97,7 +97,7 @@ bool choose(bool& back) {
 }
 
 void greet(int part, bool first) {
-  static const char* const TIPS[] = {"Stroke me any time. I'm fine alone, too", "Swipe sideways to see my other rooms", "Swipe down from the top for settings"};
+  static const char* const TIPS[] = {"Pet me any time. I'm fine alone, too", "Swipe sideways to see my other rooms", "Swipe down from the top for settings"};
   const std::string hello = chosenName.empty() ? "Hello! Nice to meet you" : "Hello! I'm " + chosenName;
   char above[24];
   snprintf(above, sizeof(above), "Good to know, %d of 3", part);

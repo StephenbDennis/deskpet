@@ -6,7 +6,7 @@
 namespace sim {
 
 struct Step {
-  enum Kind { Tap, Hold, Stroke, Rub, Drag, Carry, Circle, Boot, Wait, Skip, Shot, Light, Command, Pairing, Computer, Card, Caps, Wifi } kind;
+  enum Kind { Tap, Hold, Pet, Rub, Drag, Carry, Circle, Boot, Wait, Skip, Shot, Light, Command, Pairing, Computer, Card, Caps, Wifi } kind;
   int x = 0, y = 0;     // x is also the sensor reading, the pairing code, or whether a computer or card is there
   int ms = 0;
   std::string name;     // picture name, the text of a message, or what a web service answers

@@ -76,12 +76,12 @@ namespace {
 constexpr uint32_t FRAME_MS = 40;
 constexpr int EDGE = 40;        // swipes down that start above this open the settings
 constexpr int SIDE = 24;        // swipes that start this close to a side change rooms
-constexpr int MOVED = 24;       // pixels before a touch counts as a stroke
+constexpr int MOVED = 24;       // pixels before a touch counts as petting
 constexpr int COVERED = 500;    // how much more the light sensor reads under a finger
 constexpr uint32_t PICKED_UP = 600;            // a finger resting on the pet this long, in milliseconds
 constexpr float DIZZY_AFTER = 2.5f * 6.2832f;   // circling this far around the pet, in radians
 constexpr int RUB = 600;        // pixels a second; faster than this tickles
-constexpr int PETTED = 150, CUDDLED = 1500;   // strokes this long, in pixels, count
+constexpr int PETTED = 150, CUDDLED = 1500;   // petting this long, in pixels, counts
 
 uint32_t lastTouch;
 uint32_t silencedUntil;
@@ -259,7 +259,7 @@ enum class Opens { Nothing, Settings, Fault, Tasks, Timer, NightLight, Reminders
 struct Touch {
   board::Point start = {0, 0}, last = {0, 0};
   uint32_t began = 0, mark = 0;        // speed is measured from the mark
-  int travelled = 0, atMark = 0, stroked = 0;
+  int travelled = 0, atMark = 0, petted = 0;
   bool fast = false, tickled = false;
   bool active = false, moved = false, fromSide = false, rubbing = false, rested = false, carrying = false;
   float angle = 0, turned = 0;         // around the pet
@@ -354,7 +354,7 @@ bool flick(int dx, int dy, uint32_t took) {
 bool circle(uint32_t now) {
   board::Point c = petCentre();
   int dx = finger.at.x - c.x, dy = finger.at.y - c.y;
-  bool far = dx * dx + dy * dy >= 45 * 45;   // strokes across the middle don't count
+  bool far = dx * dx + dy * dy >= 45 * 45;   // moving across the middle doesn't count
   if (far) {
     float angle = atan2f(dy, dx), by = angle - touch.angle;
     if (by > 3.1416f) by -= 6.2832f;
@@ -379,18 +379,18 @@ void rub(uint32_t now, bool ending = false) {
   if (now - touch.mark >= (ending ? 150u : 500u)) {
     int speed = (touch.travelled - touch.atMark) * 1000 / (int)(now - touch.mark);
     touch.fast = speed > RUB;
-    if (!touch.fast) touch.stroked += touch.travelled - touch.atMark;
+    if (!touch.fast) touch.petted += touch.travelled - touch.atMark;
     touch.mark = now;
     touch.atMark = touch.travelled;
   }
   if (touch.fast) {
     touch.tickled = true;
-    touch.stroked = 0;
+    touch.petted = 0;
     mood.tickle(now);
-  } else if (touch.stroked) {
-    mood.stroke(now, touch.stroked);
-    if (isAsleep() && room == Room::Bedroom && touch.stroked >= PETTED && !card) peekAtDream(now);
-    if (touch.stroked >= CUDDLED && !isAsleep()) remember(Dream::Heart);
+  } else if (touch.petted) {
+    mood.petted(now, touch.petted);
+    if (isAsleep() && room == Room::Bedroom && touch.petted >= PETTED && !card) peekAtDream(now);
+    if (touch.petted >= CUDDLED && !isAsleep()) remember(Dream::Heart);
   }
 }
 
@@ -490,8 +490,8 @@ Opens handleTouch(uint32_t now) {
       if (flick(dx, dy, took)) return page;
       if (touch.rubbing) rub(now, true);
       if (touch.tickled) treated(Nature::Cheeky, 2);
-      else if (touch.stroked >= PETTED) treated(Nature::Cuddly, touch.stroked >= CUDDLED ? 3 : 1);
-      if (touch.tickled || touch.stroked >= PETTED) kind(1);
+      else if (touch.petted >= PETTED) treated(Nature::Cuddly, touch.petted >= CUDDLED ? 3 : 1);
+      if (touch.tickled || touch.petted >= PETTED) kind(1);
     } else if (took < 600 && hiddenAt(touch.start)) {
       findPet(now);
     } else if (took < 600 && away() && signHas(touch.start)) {

@@ -390,7 +390,7 @@ bool showSummary() {
 void meetPet() {
   enum Mood { CONTENT, HAPPY, LOVING, GRUMPY } mood = CONTENT;
   uint32_t moodEnds = 0, nextBlink = board::now() + 2000, firstPoke = 0;
-  int stroked = 0, pokes = 0;
+  int petted = 0, pokes = 0;
   bool touching = false, moved = false;   // a finger still down from the last page doesn't count
   Point last = {0, 0}, start = {0, 0};
   canvas.setPalette(deskpet_palette);
@@ -409,15 +409,15 @@ void meetPet() {
 
     if (finger.pressed) {
       last = start = finger.at;
-      stroked = 0;
+      petted = 0;
       moved = false;
       touching = true;
     } else if (touching && finger.down) {
-      stroked += abs(finger.at.x - last.x) + abs(finger.at.y - last.y);
+      petted += abs(finger.at.x - last.x) + abs(finger.at.y - last.y);
       last = finger.at;
       if (abs(last.x - start.x) + abs(last.y - start.y) > 24) moved = true;
-      if (moved && stroked > 900) feel(LOVING, 4000);
-      else if (moved && stroked > 150 && mood != LOVING) feel(HAPPY, 3000);
+      if (moved && petted > 900) feel(LOVING, 4000);
+      else if (moved && petted > 150 && mood != LOVING) feel(HAPPY, 3000);
     }
     if (touching && finger.released && !moved) {   // a poke
       if (pokes == 0 || now - firstPoke > 3000) {

@@ -201,7 +201,7 @@ bool touch(Point& p) {
     p = {s->x, s->y};
     return true;
   }
-  if (s->kind == sim::Step::Stroke) {   // back and forth across the glass
+  if (s->kind == sim::Step::Pet) {   // back and forth across the glass
     p = {s->x + (int)(60 * sin(clockMs / 200.0)), s->y + (int)(14 * sin(clockMs / 90.0))};
     return true;
   }

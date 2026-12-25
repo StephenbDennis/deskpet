@@ -38,7 +38,7 @@ class MoodEngine {
   // Touch
   void touched(uint32_t now) { lastTouch_ = now; }
   void poke(uint32_t now);
-  void stroke(uint32_t now, int travelled);   // while a finger moves, with its distance so far
+  void petted(uint32_t now, int travelled);   // while a finger moves, with its distance so far
   void tickle(uint32_t now);                  // while a finger rubs fast; fun at first
   void hold(uint32_t now);                    // a finger resting still
   bool snack(uint32_t now);                   // makes up a quarrel, or puts off bedtime once an evening; true if it did

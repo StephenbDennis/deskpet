@@ -48,7 +48,7 @@ std::string OUT = "preview/pet";
 int failures = 0, kindOfPet = 0;   // -1 for one that is switched on for the first time
 
 Step tap(int x, int y) { return {Step::Tap, x, y, 0, ""}; }
-Step stroke(int ms) { return {Step::Stroke, 120, 190, ms, ""}; }
+Step petting(int ms) { return {Step::Pet, 120, 190, ms, ""}; }
 Step pause(int ms) { return {Step::Wait, 0, 0, ms, ""}; }
 Step hold(int ms) { return {Step::Hold, 100, 190, ms, ""}; }
 Step cardIn(bool there) { return {Step::Card, there, 0, 0, ""}; }
@@ -122,9 +122,9 @@ bool felt(const char* mood) {
 // ---------------------------------------------------------------- scenarios
 
 void daytime() {
-  live({light(0), pause(600), shot("01-content"), stroke(1500), shot("02-happy"), skip(2.2), POKE, pause(3500), POKE, pause(200),
-        POKE, POKE, POKE, POKE, shot("03-grumpy"), pause(4000), shot("04-back-turned"), stroke(4000), pause(200)});
-  expect(sim::moods() == Moods({"content", "happy", "content", "grumpy", "happy"}), "stroking pleases, five pokes annoy, stroking makes up");
+  live({light(0), pause(600), shot("01-content"), petting(1500), shot("02-happy"), skip(2.2), POKE, pause(3500), POKE, pause(200),
+        POKE, POKE, POKE, POKE, shot("03-grumpy"), pause(4000), shot("04-back-turned"), petting(4000), pause(200)});
+  expect(sim::moods() == Moods({"content", "happy", "content", "grumpy", "happy"}), "petting pleases, five pokes annoy, petting makes up");
 }
 
 void grumpinessPasses() {
@@ -164,8 +164,8 @@ void wokenUp() {
 }
 
 void tuckedIn() {
-  live({light(200), command("time 22:05"), pause(500), stroke(900), pause(200), stroke(5000), skip(9 * 60)});
-  expect(sim::moods() == Moods({"content", "sleepy", "asleep", "content"}), "a long stroke tucks a sleepy pet in until morning");
+  live({light(200), command("time 22:05"), pause(500), petting(900), pause(200), petting(5000), skip(9 * 60)});
+  expect(sim::moods() == Moods({"content", "sleepy", "asleep", "content"}), "a lot of petting tucks a sleepy pet in until morning");
 }
 
 void darkRoomWithoutClock() {
@@ -238,7 +238,7 @@ void settingsPage() {
   expect(sim::saved("saver", 0) == 1, "battery saver is saved");
   expect(sim::saved("activity", 5) == 7, "so is how active the pet is");
   expect(board::localTime() % 86400 / 60 == 15 * 60 + 20, "the clock can be set by hand");
-  expect(sim::moods() == Moods({"content"}), "opening the settings is not a poke or a stroke");
+  expect(sim::moods() == Moods({"content"}), "opening the settings is not a poke or petting");
 }
 
 void ledSwitch() {   // seen while the page is still open
@@ -252,7 +252,7 @@ void ledSwitchBack() {
 }
 
 void ledStaysOff() {
-  live({light(0), command("time 14:20"), OPEN_SETTINGS, tap(180, 210), tap(120, 297), pause(1000), stroke(2000), command("mood excited"), pause(3000), skip(5)});
+  live({light(0), command("time 14:20"), OPEN_SETTINGS, tap(180, 210), tap(120, 297), pause(1000), petting(2000), command("mood excited"), pause(3000), skip(5)});
   expect(sim::ledLight() == 0 && sim::saved("led", 1) == 0, "and stays off in every mood");
 }
 
@@ -481,7 +481,7 @@ void everyMood() {   // each drawn at a few moments
 }
 
 void longPetting() {
-  live({light(0), stroke(12000), pause(200)});
+  live({light(0), petting(12000), pause(200)});
   expect(sim::moods() == Moods({"content", "happy", "loving"}), "a long petting session makes the pet loving");
 }
 
@@ -517,7 +517,7 @@ void rooms() {
   expect(sim::logged("room 2") && sim::logged("room 3") && sim::logged("room 0"), "swiping from the side changes rooms");
   expect(sim::count("room 4") == 1 && !sim::logged("room 5") && !sim::logged("room -1"), "and stops at the ends");
   expect(told("\"mood\":\"content\""), "the pet goes home by itself");
-  expect(!felt("happy") && !felt("grumpy"), "and changing rooms is not a stroke or a poke");
+  expect(!felt("happy") && !felt("grumpy"), "and changing rooms is not petting or a poke");
 }
 
 void roomsAtNight() {
@@ -617,7 +617,7 @@ void lamp() {
 }
 
 void lightsOut() {
-  live({light(0), command("time 22:05"), pause(500), stroke(2500), pause(300), shot("63-tucked-in"), pause(4500), shot("64-lights-out")});
+  live({light(0), command("time 22:05"), pause(500), petting(2500), pause(300), shot("63-tucked-in"), pause(4500), shot("64-lights-out")});
   expect(sim::moods().back() == "asleep", "tucked in, the pet puts out the lamp");
 }
 
@@ -715,14 +715,14 @@ void ignoredAndGrowing() {
 
 void newTrick() {
   grown(20, 0);
-  live({light(0), clockAt(TUESDAY), skip(30), stroke(1500), pause(1900), shot("70-new-trick"), pause(3000), shot("71-proud-of-it")});
+  live({light(0), clockAt(TUESDAY), skip(30), petting(1500), pause(1900), shot("70-new-trick"), pause(3000), shot("71-proud-of-it")});
   expect(sim::logged("new: twirl") && sim::moods().back() == "proud", "after a touch, the pet proudly shows a new trick");
   expect(sim::count("new:") == 1, "just the one");
 }
 
 void newOutfit() {
   grown(95, 2);
-  live({light(0), clockAt(TUESDAY), stroke(1500), pause(2500), shot("72-found-something"), POKE, pause(400), shot("73-shall-i-wear-it"), YES,
+  live({light(0), clockAt(TUESDAY), petting(1500), pause(2500), shot("72-found-something"), POKE, pause(400), shot("73-shall-i-wear-it"), YES,
         pause(9000), shot("74-scarf")});
   expect(sim::moods() == Moods({"content", "happy", "curious", "happy"}), "a new outfit makes the pet curious");
   expect(sim::logged("question about the scarf") && sim::saved("outfit", 0) == 1, "a tap brings one question, and yes puts it on");
@@ -730,27 +730,27 @@ void newOutfit() {
 
 void questionIgnored() {
   grown(95, 2);
-  live({light(0), stroke(1500), pause(2500), POKE, pause(500), skip(2), pause(500)});
+  live({light(0), petting(1500), pause(2500), POKE, pause(500), skip(2), pause(500)});
   expect(sim::logged("question about the scarf") && sim::moods().back() == "content" && told("\"due\":0"), "an ignored question disappears");
   expect(sim::saved("outfit", 0) == 0 && told("\"scarf\""), "the scarf waits on the web page");
 }
 
 void neverAsked() {
   grown(95, 2);
-  live({light(0), stroke(1500), skip(8), POKE, pause(500)});
+  live({light(0), petting(1500), skip(8), POKE, pause(500)});
   expect(sim::moods() == Moods({"content", "happy", "curious", "content"}) && !sim::logged("question"), "and curiosity passes if nobody asks");
 }
 
 void saidNo() {
   grown(95, 2);
-  live({light(0), stroke(1500), pause(2500), POKE, pause(500), NO, pause(500)});
+  live({light(0), petting(1500), pause(2500), POKE, pause(500), NO, pause(500)});
   expect(sim::saved("outfit", 0) == 0 && sim::moods().back() == "content", "no is fine too");
 }
 
 const Step TOYS = tap(210, 240);
 void newToy() {
   grown(55, 1);
-  live({light(0), stroke(1500), pause(2500), POKE, pause(400), YES, pause(2500), shot("75-star-ball"), TOYS, pause(200), TOYS, pause(200)});
+  live({light(0), petting(1500), pause(2500), POKE, pause(400), YES, pause(2500), shot("75-star-ball"), TOYS, pause(200), TOYS, pause(200)});
   expect(sim::logged("question about the star ball") && sim::logged("toy 1"), "a new toy starts a game");
   expect(sim::logged("toy 0") && sim::saved("toy", 9) == 1, "a tap on the toys swaps them");
 }
@@ -810,9 +810,9 @@ void notYours() {
 }
 
 void highFive() {
-  live({light(0), stroke(1500), POKE, pause(400), shot("86-high-five"), pause(200)});
+  live({light(0), petting(1500), POKE, pause(400), shot("86-high-five"), pause(200)});
   expect(sim::count("trick") == 1 && !felt("grumpy"), "tapping a happy pet gets a high five");
-  live({light(0), stroke(1500), POKE, POKE, POKE, POKE, POKE, POKE, pause(200)});
+  live({light(0), petting(1500), POKE, POKE, POKE, POKE, POKE, POKE, pause(200)});
   expect(sim::moods().back() == "grumpy", "but five quick pokes still annoy");
 }
 
@@ -830,12 +830,12 @@ void shortPat() {
 
 void cuddly() {
   board::saveText("growth", "1 0 9 0 0 60 0 0 1");
-  live({light(0), command("time 14:20"), stroke(4500), pause(200), command("mood content"), pause(16900), shot("88-cuddly"), pause(400), shot("88-cuddly-b"), pause(400), shot("88-cuddly-c")});
+  live({light(0), command("time 14:20"), petting(4500), pause(200), command("mood content"), pause(16900), shot("88-cuddly"), pause(400), shot("88-cuddly-b"), pause(400), shot("88-cuddly-c")});
   expect(felt("loving"), "a cuddly pet melts sooner");
 }
 
 void notYetCuddly() {
-  live({light(0), stroke(4500), pause(200)});
+  live({light(0), petting(4500), pause(200)});
   expect(!felt("loving") && felt("happy"), "than an easygoing one");
 }
 
@@ -909,7 +909,7 @@ void acceptsInvitation() {
 
 void surpriseAtNight() {
   grown(20, 0);
-  live({light(700), command("time 23:30"), pause(2000), stroke(1500), pause(4000)});
+  live({light(700), command("time 23:30"), pause(2000), petting(1500), pause(4000)});
   expect(!sim::logged("new:"), "nothing new is shown at night");
 }
 
@@ -953,7 +953,7 @@ void dizzy() {
 }
 
 void notDizzy() {
-  live({light(0), stroke(9000), rub(3000), circles(1800), pause(500)});
+  live({light(0), petting(9000), rub(3000), circles(1800), pause(500)});
   expect(!sim::logged("dizzy"), "petting, tickling and a turn or two don't");
 }
 
@@ -1185,7 +1185,7 @@ void restsLow() {
 }
 
 void talks() {
-  live({light(0), command("time 14:20"), POKE, pause(3500), stroke(1500), pause(500), rub(2500), pause(300), carryTo(150, 80), pause(2500)});
+  live({light(0), command("time 14:20"), POKE, pause(3500), petting(1500), pause(500), rub(2500), pause(300), carryTo(150, 80), pause(2500)});
   expect(sim::logged("sound: boop") && sim::logged("sound: chirp") && sim::logged("sound: giggle") && sim::logged("sound: whee") && sim::logged("sound: land"),
          "the pet answers touches with sounds");
   expect(sim::loudest() > 0.05f && sim::loudest() < 0.2f, "softly, at the usual volume");
@@ -1197,7 +1197,7 @@ void grumbles() {
 }
 
 void coos() {
-  live({light(0), stroke(16000), pause(200)});
+  live({light(0), petting(16000), pause(200)});
   expect(sim::count("sound: coo") >= 2 && sim::count("sound: coo") <= 5, "a long petting session brings a coo now and then");
 }
 
@@ -1216,7 +1216,7 @@ void neverUnasked() {
 }
 
 void quietAtNight() {
-  live({light(700), command("time 23:30"), pause(2000), POKE, POKE, POKE, POKE, POKE, pause(4000), POKE, stroke(3000), pause(500)});
+  live({light(700), command("time 23:30"), pause(2000), POKE, POKE, POKE, POKE, POKE, pause(4000), POKE, petting(3000), pause(500)});
   expect(felt("grumpy") && !sim::logged("sound:"), "in quiet hours there is no sound at all");
 }
 
@@ -1226,12 +1226,12 @@ void quietWithoutClock() {
 }
 
 void volumeOff() {
-  live({light(0), command("{\"set\":{\"volume\":0}}"), POKE, stroke(3000), command("sound chirp"), pause(500)});
+  live({light(0), command("{\"set\":{\"volume\":0}}"), POKE, petting(3000), command("sound chirp"), pause(500)});
   expect(!sim::logged("sound:") && sim::loudest() == 0 && sim::saved("volume", 40) == 0, "sound can be switched off");
 }
 
 void hushButton() {
-  live({light(0), BOOT_PRESS, POKE, stroke(3000), pause(200)});
+  live({light(0), BOOT_PRESS, POKE, petting(3000), pause(200)});
   expect(!sim::logged("sound:"), "BOOT keeps the pet silent for an hour");
 }
 
@@ -1305,7 +1305,7 @@ void focusEndsEarly() {
 }
 
 void focusUndisturbed() {
-  live({light(0), command("time 14:20"), command("focus 25"), pause(3000), stroke(3000), POKE, CLOSE_PAGE, POKE, CLOSE_PAGE, stroke(500), command("room 3"), pause(3000), drag(120, 200, 180, 60, 150), pause(3000), skip(4), pause(300)});
+  live({light(0), command("time 14:20"), command("focus 25"), pause(3000), petting(3000), POKE, CLOSE_PAGE, POKE, CLOSE_PAGE, petting(500), command("room 3"), pause(3000), drag(120, 200, 180, 60, 150), pause(3000), skip(4), pause(300)});
   expect(sim::moods() == Moods({"content", "focused"}), "petting and playing don't break the pet's concentration");
   expect(sim::logged("room 2"), "and the pet goes back to the Desk");
 }
@@ -1513,7 +1513,7 @@ void movingIn() {
     expect(sim::saved("animal", -1) == 1 && sim::count("hello from") == 1 && told("\"animal\":\"fox\""), "so can a page from before there were parcels");
   });
   apart([] {
-    live({light(0), pause(500), pairing(123456), pause(500), shot("e4-code-first"), pairing(0), pause(500), OPEN_IT, pause(200), pairing(123456), pause(300), pairing(0), pause(300), FOX, pause(300), NAMED, pause(400), NOT_NOW, pause(300), stroke(1500)});
+    live({light(0), pause(500), pairing(123456), pause(500), shot("e4-code-first"), pairing(0), pause(500), OPEN_IT, pause(200), pairing(123456), pause(300), pairing(0), pause(300), FOX, pause(300), NAMED, pause(400), NOT_NOW, pause(300), petting(1500)});
     expect(sim::moods().back() == "happy" && sim::saved("animal", -1) == 1, "a pairing code goes first, and then it goes on from there");
   });
   apart([] {
@@ -1540,7 +1540,7 @@ void threePets() {
   });
   apart([&] {
     house();
-    live({light(0), command("time 14:20"), SECOND, pause(500), OPEN_IT, pause(300), command("{\"wear\":0}"), stroke(1500), command("{\"name\":\"Willow\"}"), pause(300), command("{\"call\":0}"), pause(500), command("{\"wear\":1}"), pause(100), command("{\"call\":1}"), pause(300)});
+    live({light(0), command("time 14:20"), SECOND, pause(500), OPEN_IT, pause(300), command("{\"wear\":0}"), petting(1500), command("{\"name\":\"Willow\"}"), pause(300), command("{\"call\":0}"), pause(500), command("{\"wear\":1}"), pause(100), command("{\"call\":1}"), pause(300)});
     expect(sim::saved("outfit1", -1) == 0 && sim::saved("outfit", -1) == 1 && sim::savedText("name1") == "Willow" && sim::savedText("name") == "Basil", "each has its own name and clothes");
     expect(!sim::savedText("growth1").empty() && sim::savedText("growth1") != sim::savedText("growth"), "and its own bond");
     live({light(0), command("time 14:20"), pause(500), command("{\"hello\":1}"), pause(100)});
@@ -1831,7 +1831,7 @@ void snacks() {
     expect(sim::moods().back() == "asleep", "and it sleeps half an hour after its bedtime");
   });
   apart([&] {
-    with({skip(3), INTO_PLAYROOM, pause(2500), JAR, skip(37), stroke(2500), pause(300)});
+    with({skip(3), INTO_PLAYROOM, pause(2500), JAR, skip(37), petting(2500), pause(300)});
     expect(sim::moods().back() == "asleep", "or when it is tucked in");
   });
   apart([&] {
@@ -1842,15 +1842,15 @@ void snacks() {
 
 void dreams() {
   apart([] {
-    live({light(0), command("time 23:30"), pause(5000), stroke(1500), pause(700), shot("j2-dream"), pause(8000), stroke(1500), pause(300)});
-    expect(sim::count("dreams of") == 2 && sim::moods().back() == "asleep" && !felt("happy"), "a stroke shows what it dreams of, and doesn't wake it");
+    live({light(0), command("time 23:30"), pause(5000), petting(1500), pause(700), shot("j2-dream"), pause(8000), petting(1500), pause(300)});
+    expect(sim::count("dreams of") == 2 && sim::moods().back() == "asleep" && !felt("happy"), "petting shows what it dreams of, and doesn't wake it");
   });
   apart([] {
-    live({light(0), command("time 21:00"), task("One"), task("Two"), NOTES, tap(100, 65), tap(100, 105), tap(120, 297), skip(3), command("time 23:30"), pause(5000), stroke(1500), pause(8000), stroke(1500), pause(700), shot("j3-dream-of-the-day")});
+    live({light(0), command("time 21:00"), task("One"), task("Two"), NOTES, tap(100, 65), tap(100, 105), tap(120, 297), skip(3), command("time 23:30"), pause(5000), petting(1500), pause(8000), petting(1500), pause(700), shot("j3-dream-of-the-day")});
     expect(sim::count("dreams of") == 2 && sim::count("dreams of a cookie") + sim::count("dreams of a trophy") == 2, "it dreams of what happened that day");
   });
   apart([] {
-    live({light(0), command("time 23:30"), pause(5000), POKE, pause(1500), command("time 14:20"), pause(3000), stroke(1500), pause(300)});
+    live({light(0), command("time 23:30"), pause(5000), POKE, pause(1500), command("time 14:20"), pause(3000), petting(1500), pause(300)});
     expect(!sim::logged("dreams of"), "a tap only lights the clock, and awake it has no dreams to show");
   });
 }
@@ -1898,8 +1898,8 @@ void hideAndSeek() {
     expect(sim::count("hides") == 1 && sim::logged("comes out: given up") && !felt("grumpy"), "a tap on the box starts hide and seek, and another gives up");
   });
   apart([] {
-    live({light(0), command("time 14:20"), INTO_PLAYROOM, pause(3000), command("hide 0"), pause(3000), tap(100, 190), tap(100, 190), tap(100, 190), tap(100, 190), tap(100, 190), stroke(1500), pause(500)});
-    expect(!sim::logged("found") && !felt("grumpy") && !felt("happy"), "there is nobody to poke or stroke where it isn't");
+    live({light(0), command("time 14:20"), INTO_PLAYROOM, pause(3000), command("hide 0"), pause(3000), tap(100, 190), tap(100, 190), tap(100, 190), tap(100, 190), tap(100, 190), petting(1500), pause(500)});
+    expect(!sim::logged("found") && !felt("grumpy") && !felt("happy"), "there is nobody to poke or pet where it isn't");
   });
   apart([] {
     live({light(0), command("time 14:20"), INTO_PLAYROOM, pause(3000), command("hide 6"), pause(1000), GO_LEFT, pause(1500), GO_RIGHT, pause(1500), GO_RIGHT, pause(500)});
@@ -2253,7 +2253,7 @@ void hopToComputer() {
     expect(felt("happy") && sim::moods().front() == "content", "a pat on the computer pleases it, but only while it is there");
   });
   apart([] {
-    live({light(0), command("time 14:20"), pause(3000), HOP, pause(1000), command("room 3"), pause(2500), BOX, pause(500), tap(100, 150), stroke(1500), {Step::Drag, 60, 260, 200, "", 180, 120}, pause(1000)});
+    live({light(0), command("time 14:20"), pause(3000), HOP, pause(1000), command("room 3"), pause(2500), BOX, pause(500), tap(100, 150), petting(1500), {Step::Drag, 60, 260, 200, "", 180, 120}, pause(1000)});
     expect(!sim::logged("hides") && !felt("happy") && !felt("grumpy") && sim::count("back in its room") <= 1, "there is nobody in the Playroom to play with meanwhile");
   });
   apart([] {
@@ -2524,8 +2524,8 @@ void noReception() {
 
 void neverByItself() {
   grown(20, 0);
-  live({light(0), clockAt(TUESDAY), command("{\"set\":{\"activity\":10}}"), computer(true), caps(true), pause(500), caps(false), POKE, stroke(3000), command("room 1"), POKE, command("room 2"), pause(2000), POKE,
-        command("room 3"), pause(2000), drag(120, 200, 180, 60, 150), pause(2000), command("room 4"), pause(2000), POKE, stroke(2000), OPEN_SETTINGS, tap(120, 297), skip(24 * 60)});
+  live({light(0), clockAt(TUESDAY), command("{\"set\":{\"activity\":10}}"), computer(true), caps(true), pause(500), caps(false), POKE, petting(3000), command("room 1"), POKE, command("room 2"), pause(2000), POKE,
+        command("room 3"), pause(2000), drag(120, 200, 180, 60, 150), pause(2000), command("room 4"), pause(2000), POKE, petting(2000), OPEN_SETTINGS, tap(120, 297), skip(24 * 60)});
   expect(sim::logged("computer connected") && !sim::logged("pc:") && !sim::pc().moves && !sim::pc().wheel, "nothing else the pet does ever moves the mouse or presses a key");
 }
 

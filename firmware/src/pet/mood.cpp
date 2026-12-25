@@ -9,7 +9,7 @@ constexpr int DUSK_MINUTES = 30;             // how long before quiet hours the 
 constexpr int POKES = 5, CHEEKY_POKES = 8;   // this many within POKE_WINDOW are too many
 constexpr uint32_t TICKLES = 10 * SECOND, CHEEKY_TICKLES = 20 * SECOND;   // and so is this much tickling
 constexpr uint32_t POKE_WINDOW = 3 * SECOND;
-constexpr int SHORT_STROKE = 150, LONG_STROKE = 500, LOVING_STROKE = 1500, CUDDLY_STROKE = 800;   // pixels
+constexpr int SHORT_PETTING = 150, LONG_PETTING = 500, LOVING_PETTING = 1500, CUDDLY_PETTING = 800;   // pixels
 constexpr int LATE_EVENING = 21 * 60;
 
 }  // namespace
@@ -77,7 +77,7 @@ void MoodEngine::tickle(uint32_t now) {
   feel(Mood::Grumpy, now, WOKEN_LASTS);
 }
 
-void MoodEngine::stroke(uint32_t now, int travelled) {
+void MoodEngine::petted(uint32_t now, int travelled) {
   switch (mood_) {
     case Mood::Asleep:
     case Mood::Startled:
@@ -85,16 +85,16 @@ void MoodEngine::stroke(uint32_t now, int travelled) {
     case Mood::Unwell:
       break;
     case Mood::Grumpy:   // forgiven
-      if (travelled >= LONG_STROKE) forgive(now);
+      if (travelled >= LONG_PETTING) forgive(now);
       break;
     case Mood::Sleepy:   // tucked in
-      if (travelled < LONG_STROKE) break;
+      if (travelled < LONG_PETTING) break;
       tuckedIn_ = true;
       settle(now);
       break;
     default:
-      if (travelled >= (nature_ == Nature::Cuddly ? CUDDLY_STROKE : LOVING_STROKE)) feel(Mood::Loving, now, GOOD_LASTS);
-      else if (travelled >= SHORT_STROKE && mood_ != Mood::Loving) feel(Mood::Happy, now, GOOD_LASTS);
+      if (travelled >= (nature_ == Nature::Cuddly ? CUDDLY_PETTING : LOVING_PETTING)) feel(Mood::Loving, now, GOOD_LASTS);
+      else if (travelled >= SHORT_PETTING && mood_ != Mood::Loving) feel(Mood::Happy, now, GOOD_LASTS);
   }
 }
 
